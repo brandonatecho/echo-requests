@@ -5,7 +5,8 @@
 Go (see `go.mod`), Node 24 with pnpm 10, and optionally Docker.
 
 ```sh
-brew install golangci-lint          # macOS; the linters CI runs
+brew install pre-commit changie golangci-lint gitleaks goreleaser cosign   # macOS
+pre-commit install --install-hooks && pre-commit install --hook-type pre-push
 make ui build test                  # build the web page and binary, run the Go and UI tests
 make lint
 ```
@@ -57,3 +58,23 @@ decodes still exists with the same type.
   Echo's API versions are incremental, so v2 changes are expected to be additive.
 
 If you add a call to another endpoint, add it to `USED` in `scripts/sync-openapi.py` and to the contract test.
+
+## Changelog
+
+Every user-visible change needs an entry. Run `changie new`, pick a kind (Added, Changed, Deprecated, Removed, Fixed,
+Security), and commit the file in `.changes/unreleased/`. CI fails PRs without one.
+
+## Releasing
+
+```sh
+changie batch auto      # picks major/minor/patch from the entries; writes .changes/vX.Y.Z.md
+changie merge           # regenerates CHANGELOG.md
+git add -A && git commit -m "Release $(changie latest)"
+git tag "$(changie latest)" && git push --follow-tags
+```
+
+The `Release` workflow builds the web page and binaries for linux, darwin and windows (amd64, arm64) with GoReleaser,
+generates a Syft SBOM per archive, signs `checksums.txt` with keyless cosign, attests build provenance, and publishes a
+GitHub release with the changie notes.
+
+Local dry run: `goreleaser release --snapshot --clean --skip=sign` (it builds the web page, so run it from a clean tree).

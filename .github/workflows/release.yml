@@ -1,0 +1,38 @@
+name: Release
+# Push a tag created after `changie batch` + `changie merge` (see CONTRIBUTING.md).
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write      # create the GitHub release
+  id-token: write      # keyless cosign signing + attestations
+  attestations: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v6
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: ui/pnpm-lock.yaml }
+      - uses: sigstore/cosign-installer@v3
+      - uses: anchore/sbom-action/download-syft@v0
+      - name: Release notes from changie
+        run: |
+          v="${GITHUB_REF_NAME}"
+          test -f ".changes/${v}.md" || { echo "::error::missing .changes/${v}.md; run changie batch first"; exit 1; }
+          cp ".changes/${v}.md" "$RUNNER_TEMP/notes.md"
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --clean --release-notes=${{ runner.temp }}/notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: dist/*.tar.gz

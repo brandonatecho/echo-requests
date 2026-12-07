@@ -1,29 +1,35 @@
-name: ci
+name: CI
 on:
-  push: { branches: [main] }
   pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
-  test:
+  go:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with: { go-version-file: go.mod }
       - uses: pnpm/action-setup@v4
-        with: { package_json_file: ui/package.json }
-      - uses: actions/setup-node@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v5
         with: { node-version: 24, cache: pnpm, cache-dependency-path: ui/pnpm-lock.yaml }
       - run: make ui
       - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v8
+        with: { version: v2.15.0 }
       - run: go test -race -count=1 ./...
       - run: cd ui && pnpm lint
       - run: cd ui && pnpm test
-  lint:
+  changelog:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod }
-      - uses: golangci/golangci-lint-action@v8
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Require a changie entry
+        run: |
+          git diff --name-only "origin/${{ github.base_ref }}"...HEAD | grep -q '^\.changes/unreleased/' \
+            || { echo "::error::Add a changelog entry with 'changie new'"; exit 1; }

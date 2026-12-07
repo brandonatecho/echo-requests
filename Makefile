@@ -1,5 +1,6 @@
 .PHONY: all ui build test lint spec spec-check run
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+LDFLAGS := -s -w -X github.com/brandonatecho/echo-requests/internal/version.Version=$(VERSION)
 
 all: ui build
 
@@ -8,7 +9,7 @@ ui:             ## build the web UI into web/dist (embedded by the Go binary)
 	touch web/dist/.gitkeep
 
 build:           ## build ./dist/echo-requests
-	go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o dist/echo-requests ./cmd/echo-requests
+	go build -trimpath -ldflags "$(LDFLAGS)" -o dist/echo-requests ./cmd/echo-requests
 
 test:            ## Go tests (incl. the offline OpenAPI contract test) and the UI lint and tests
 	go test -race -count=1 ./...

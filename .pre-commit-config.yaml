@@ -1,0 +1,46 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^web/dist/
+      - id: end-of-file-fixer
+        exclude: ^web/dist/
+      - id: check-yaml
+      - id: check-json
+        exclude: ^ui/tsconfig
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: detect-private-key
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: golangci-lint
+        name: golangci-lint (fmt + lint)
+        entry: bash -c 'golangci-lint fmt && golangci-lint run'
+        language: system
+        pass_filenames: false
+        files: \.go$
+      - id: go-test
+        name: go test
+        entry: go test -race ./...
+        language: system
+        pass_filenames: false
+        files: \.go$
+      - id: ui-lint
+        name: ui lint
+        entry: bash -c 'cd ui && pnpm lint && pnpm test'
+        language: system
+        pass_filenames: false
+        files: ^ui/src/
+      - id: changie-entry
+        name: changelog entry present (push only)
+        entry: scripts/check-changelog.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

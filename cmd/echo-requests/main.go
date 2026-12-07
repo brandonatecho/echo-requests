@@ -20,12 +20,11 @@ import (
 	"github.com/brandonatecho/echo-requests/check"
 	"github.com/brandonatecho/echo-requests/echoreq"
 	"github.com/brandonatecho/echo-requests/internal/guides"
+	"github.com/brandonatecho/echo-requests/internal/version"
 	"github.com/brandonatecho/echo-requests/manifest"
 	"github.com/brandonatecho/echo-requests/resolve"
 	"github.com/brandonatecho/echo-requests/web"
 )
-
-var version = "dev"
 
 const usage = `echo-requests — check a project's dependencies against Echo, and request the ones Echo does not have.
 
@@ -82,7 +81,7 @@ func main() {
 	case "status":
 		err = cmdStatus(ctx, os.Args[2:])
 	case "version", "--version":
-		fmt.Println("echo-requests", version)
+		fmt.Printf("echo-requests %s (%s, %s)\n", version.Version, version.Commit, version.Date)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
