@@ -70,7 +70,7 @@ Security), and commit the file in `.changes/unreleased/`. CI fails PRs without o
 changie batch auto      # picks major/minor/patch from the entries; writes .changes/vX.Y.Z.md
 changie merge           # regenerates CHANGELOG.md
 git add -A && git commit -m "Release $(changie latest)"
-git tag "$(changie latest)" && git push --follow-tags
+git tag -a "$(changie latest)" -m "$(changie latest)" && git push --follow-tags   # annotated: --follow-tags skips lightweight tags
 ```
 
 The `Release` workflow builds the web page and binaries for linux, darwin and windows (amd64, arm64) with GoReleaser,
