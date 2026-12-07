@@ -43,9 +43,6 @@ signs:
     artifacts: checksum
     output: true
 
-changelog:
-  disable: true # release notes come from CHANGELOG.md via changie
-
 release:
   draft: false
   prerelease: auto
