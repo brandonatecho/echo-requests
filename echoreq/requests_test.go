@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -142,5 +143,32 @@ func TestPackageVersion(t *testing.T) {
 	}
 	if _, err = c.PackageVersion(ctx, "maven", "no:such", "1"); !errors.Is(err, ErrNotInCatalog) {
 		t.Fatalf("an unknown package must be ErrNotInCatalog, got %v", err)
+	}
+}
+
+func TestWhoamiAndFilingAs(t *testing.T) {
+	status := http.StatusOK
+	c := fakeEcho(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v2/auth/me" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"name":"Pat Example","email":"pat@example.com","userId":"u1"}`))
+	})
+	ctx := context.Background()
+	if got := FilingAs(ctx, c); got != "Pat Example <pat@example.com>" {
+		t.Fatalf("personal key: %q", got)
+	}
+	status = http.StatusForbidden
+	if _, err := c.Whoami(ctx); !errors.Is(err, ErrNoUser) {
+		t.Fatalf("an organization key has no user: %v", err)
+	}
+	if got := FilingAs(ctx, c); !strings.Contains(got, "organization") {
+		t.Fatalf("org key wording: %q", got)
+	}
+	status = http.StatusInternalServerError
+	if got := FilingAs(ctx, c); got != "" {
+		t.Fatalf("a failed lookup must not invent a name: %q", got)
 	}
 }

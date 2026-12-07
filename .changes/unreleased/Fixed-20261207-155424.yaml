@@ -1,0 +1,3 @@
+kind: Fixed
+body: Maven versions the registry publishes with a .RELEASE suffix (Spring before 5.3) are checked and requested under that spelling, and a request filed as 5.2.9.RELEASE counts as filed for 5.2.9; Go versions are always requested with the v prefix
+time: 2026-12-07T15:54:24.779333-07:00

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -17,7 +18,8 @@ import (
 )
 
 type fakeEcho struct {
-	filed [][]string
+	filed  [][]string
+	noUser bool
 }
 
 func (f *fakeEcho) PackageVersion(_ context.Context, source, name, version string) (*echoreq.VersionInfo, error) {
@@ -27,6 +29,15 @@ func (f *fakeEcho) PackageVersion(_ context.Context, source, name, version strin
 	return nil, echoreq.ErrNotInCatalog
 }
 func (f *fakeEcho) ListRequests(context.Context) ([]echoreq.RequestItem, error) { return nil, nil }
+func (f *fakeEcho) Status(context.Context, int) (*echoreq.RequestStatus, error) {
+	return nil, errors.New("no such request")
+}
+func (f *fakeEcho) Whoami(context.Context) (*echoreq.Me, error) {
+	if f.noUser {
+		return nil, echoreq.ErrNoUser
+	}
+	return &echoreq.Me{Name: "Pat Example", Email: "pat@example.com"}, nil
+}
 func (f *fakeEcho) CreateLibraryRequest(_ context.Context, v []string) (int, error) {
 	f.filed = append(f.filed, v)
 	return 31, nil
@@ -112,6 +123,10 @@ func TestUploadChecksAndOnlyPlansThenRequestFiles(t *testing.T) {
 	}
 	if !slices.Equal(out.Filing.ToFile, []string{"npm/left-pad=1.3.0", "npm/react=9.9.9"}) || out.Filing.Submitted {
 		t.Fatalf("filing %+v", out.Filing)
+	}
+
+	if out.FilingAs != "Pat Example <pat@example.com>" {
+		t.Fatalf("the page must say who requests are filed for: %q", out.FilingAs)
 	}
 
 	body, _ := json.Marshal(map[string]any{"values": out.Filing.ToFile})
@@ -236,5 +251,22 @@ func TestDocsEndpoints(t *testing.T) {
 		if r = send(t, http.MethodGet, srv.URL+"/api/docs/"+slug, "", nil, nil); r.Code != 404 {
 			t.Errorf("%s must be a 404, got %d", slug, r.Code)
 		}
+	}
+}
+
+func TestFilingAsForAnOrganizationKey(t *testing.T) {
+	echo := &fakeEcho{noUser: true}
+	srv := httptest.NewServer(New(&Server{Echo: echo, UI: testUI}))
+	defer srv.Close()
+	r := upload(t, srv, map[string]string{"package.json": `{"dependencies":{"left-pad":"1.3.0"}}`}, "")
+	var out CheckResponse
+	if r.Code != 200 || json.Unmarshal(r.Body, &out) != nil || !strings.Contains(out.FilingAs, "organization") {
+		t.Fatalf("an organization key has no user, and the page says so: %d %q", r.Code, out.FilingAs)
+	}
+	// nothing to file: no one is named
+	r = upload(t, srv, map[string]string{"package.json": `{"dependencies":{"lodash":"4.17.21"}}`}, "")
+	out = CheckResponse{}
+	if json.Unmarshal(r.Body, &out) != nil || out.FilingAs != "" {
+		t.Errorf("filingAs only appears when there is something to file: %q", out.FilingAs)
 	}
 }

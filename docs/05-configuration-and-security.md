@@ -53,7 +53,7 @@ In Docker or CI pass it as a runtime secret or environment variable, never as a 
 | To | What |
 |---|---|
 | Echo (`api.echohq.com`) | The key (to get a short-lived token), package names and versions, and, when you request, the `source/name=version` values. |
-| The public registries (npm, PyPI, Maven Central, NuGet, the Go proxy) | The package names of **unpinned** dependencies, to find their latest version. |
+| The public registries (npm, PyPI, Maven Central, NuGet, the Go proxy) | The package names of **unpinned** dependencies, to find their latest version; and the names **and versions** of dependencies Echo is missing, to confirm they are published (Echo only builds public packages). A private package's name is sent there too if Echo is missing it. `--no-registry-check` turns the second kind off. |
 
 Nothing else leaves the machine, and nothing is sent to the project's authors.
 

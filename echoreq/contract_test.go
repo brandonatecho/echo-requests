@@ -104,6 +104,7 @@ func TestSpecHasEveryOperationEchoreqCalls(t *testing.T) {
 	s := loadSpec(t)
 	for _, o := range [][2]string{
 		{"get", "/api/v2/auth/token"},
+		{"get", "/api/v2/auth/me"},
 		{"get", "/api/v2/packages/{source}/{name}"},
 		{"get", "/api/v2/packages/{source}/{name}/versions"},
 		{"get", "/api/v2/requests"},
@@ -188,6 +189,11 @@ func TestSpecResponsesMatchTheStructsWeDecode(t *testing.T) {
 	pk := s.responseSchema(t, "get", "/api/v2/packages/{source}/{name}", "200")
 	if typ := get(pk, "properties", "latestPatchedVersion", "type"); typ != "array" && typ != "string" {
 		t.Errorf("latestPatchedVersion is now %v; firstString handles a string or an array", typ)
+	}
+
+	s.checkStruct(t, s.responseSchema(t, "get", "/api/v2/auth/me", "200"), Me{})
+	if get(s.op(t, "get", "/api/v2/auth/me"), "responses", "403") == nil {
+		t.Error("auth/me no longer documents a 403 for organization keys; Whoami relies on it")
 	}
 
 	// versions

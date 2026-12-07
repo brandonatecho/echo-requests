@@ -14,10 +14,18 @@ export interface Entry {
   request?: string
 }
 
+export interface RequestedState {
+  value: string
+  requestId: number
+  status?: string
+  failureReason?: string
+}
+
 export interface Filing {
   submitted: boolean
   toFile: string[]
   alreadyRequested: string[]
+  alreadyDetail: RequestedState[]
   filed: string[]
   requestIds: number[]
   refused: { value: string; reason: string }[]
@@ -29,6 +37,8 @@ export interface CheckResponse {
   warnings?: string[]
   files: { file: string; format: string; deps: number }[]
   filing: Filing
+  /** Who a request would be filed for; only present when there is something to file. */
+  filingAs?: string
 }
 
 async function call<T>(path: string, init: RequestInit): Promise<T> {

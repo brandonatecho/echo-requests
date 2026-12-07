@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/brandonatecho/echo-requests/resolve"
 )
 
 // capture runs fn and returns what it wrote to standard output.
@@ -45,6 +47,8 @@ func fakeEcho(t *testing.T) (posted *[]string) {
 			*posted = append(*posted, string(b))
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"id":11}`))
+		case r.URL.Path == "/api/v2/auth/me":
+			_, _ = w.Write([]byte(`{"name":"Pat Example","email":"pat@example.com"}`))
 		case r.URL.Path == "/api/v2/requests/status/11":
 			_, _ = w.Write([]byte(`{"requestId":11,"artifactType":"library","status":"pending","items":[{"id":1,"requestedValue":"npm/left-pad=1.3.0","status":"pending"}]}`))
 		default:
@@ -52,6 +56,18 @@ func fakeEcho(t *testing.T) (posted *[]string) {
 		}
 	}))
 	t.Cleanup(srv.Close)
+	// a fake public registry: left-pad 1.3.0 is published, anything else is not
+	reg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/left-pad/1.3.0" || r.URL.Path == "/lodash/4.17.21" {
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(reg.Close)
+	old := resolve.Defaults["npm"]
+	resolve.Defaults["npm"] = reg.URL
+	t.Cleanup(func() { resolve.Defaults["npm"] = old })
 	t.Setenv("ECHO_KEY_NAME", "n")
 	t.Setenv("ECHO_KEY", "k")
 	t.Setenv("ECHO_API", srv.URL)
@@ -74,6 +90,21 @@ func TestPlanFilesNothingSubmitFiles(t *testing.T) {
 	out, err = capture(t, func() error { return cmdRun(ctx, []string{"--values", vals}, true) })
 	if err != nil || len(*posted) != 1 || !strings.Contains((*posted)[0], `"npm/left-pad=1.3.0"`) || strings.Contains((*posted)[0], "lodash") || !strings.Contains(out, "request id(s): 11") {
 		t.Fatalf("submit must file only the uncovered value: err=%v posted=%v\n%s", err, *posted, out)
+	}
+
+	if !strings.Contains(out, "Requests are filed for: Pat Example <pat@example.com>") {
+		t.Fatalf("submit says who the request is filed for:\n%s", out)
+	}
+
+	// a private package is reported, and never requested
+	priv := filepath.Join(t.TempDir(), "private.txt")
+	if err := os.WriteFile(priv, []byte("npm/@acme/internal-ui=2.0.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := len(*posted)
+	out, err = capture(t, func() error { return cmdRun(ctx, []string{"--values", priv}, true) })
+	if err != nil || len(*posted) != before || !strings.Contains(out, "not on the public registry") || strings.Contains(out, "Requested from Echo") {
+		t.Fatalf("a private package must not be requested: err=%v\n%s", err, out)
 	}
 
 	// a manifest file works the same way as a list, and --fail-on-missing turns "missing" into a failing exit

@@ -22,11 +22,15 @@ type RequestPlan struct {
 }
 
 // RequestKey makes two spellings of one request compare equal. Echo stores library values
-// normalized (Go versions get a "v" prefix), so compare case-insensitively and without it.
+// normalized (Go versions get a "v" prefix), so compare case-insensitively and without it, and treat a
+// Maven version with and without a ".RELEASE" suffix as the same.
 func RequestKey(value string) string {
 	v := strings.ToLower(strings.TrimSpace(value))
 	if strings.HasPrefix(v, "golang/") {
 		v = strings.Replace(v, "=v", "=", 1)
+	}
+	if strings.HasPrefix(v, "maven/") { // 5.2.9 and 5.2.9.RELEASE are one release (Spring before 5.3)
+		v = strings.TrimSuffix(v, ".release")
 	}
 	return v
 }

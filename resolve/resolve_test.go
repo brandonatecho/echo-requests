@@ -63,3 +63,52 @@ func TestLatestPerEcosystem(t *testing.T) {
 		t.Error("a malformed maven name must be an error")
 	}
 }
+
+func TestExistsPerEcosystem(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.EscapedPath() {
+		case "/npm/lodash/4.17.21", "/npm/@babel%2Fcore/7.24.0", "/pypi/pypi/requests/2.31.0/json",
+			"/maven/org/springframework/spring-webmvc/5.2.9.RELEASE/spring-webmvc-5.2.9.RELEASE.pom",
+			"/go/google.golang.org/grpc/@v/v1.79.2.info", "/go/github.com/!burnt!sushi/toml/@v/v1.4.0.info":
+			_, _ = w.Write([]byte(`{}`))
+		case "/nuget/v3-flatcontainer/newtonsoft.json/index.json":
+			_, _ = w.Write([]byte(`{"versions":["12.0.3","13.0.3"]}`))
+		case "/maven/com/flaky/x/1.0/x-1.0.pom":
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	r := &Resolver{Bases: map[string]string{"npm": srv.URL + "/npm", "pypi": srv.URL + "/pypi", "maven": srv.URL + "/maven", "nuget": srv.URL + "/nuget", "golang": srv.URL + "/go"}, HTTP: srv.Client()}
+	ctx := context.Background()
+	for _, c := range []struct {
+		source, name, version string
+		want                  bool
+	}{
+		{"npm", "lodash", "4.17.21", true},
+		{"npm", "lodash", "9.9.9", false},
+		{"npm", "@babel/core", "7.24.0", true},
+		{"pypi", "requests", "2.31.0", true},
+		{"pypi", "internal-thing", "1.0", false},
+		{"maven", "org.springframework:spring-webmvc", "5.2.9.RELEASE", true},
+		{"maven", "org.springframework:spring-webmvc", "5.2.9", false}, // published only with the suffix
+		{"maven", "com.acme.internal:billing-core", "3.4.1", false},    // private
+		{"golang", "google.golang.org/grpc", "v1.79.2", true},
+		{"golang", "google.golang.org/grpc", "1.79.2", true}, // the proxy needs the v prefix; it is added
+		{"golang", "github.com/BurntSushi/toml", "v1.4.0", true},
+		{"nuget", "Newtonsoft.Json", "13.0.3", true},
+		{"nuget", "Newtonsoft.Json", "13.0.3+abc", true},
+		{"nuget", "Newtonsoft.Json", "99.0.0", false},
+	} {
+		if got, err := r.Exists(ctx, c.source, c.name, c.version); err != nil || got != c.want {
+			t.Errorf("%s/%s@%s: got %v err=%v want %v", c.source, c.name, c.version, got, err, c.want)
+		}
+	}
+	if ok, err := r.Exists(ctx, "maven", "com.flaky:x", "1.0"); err == nil || ok {
+		t.Errorf("an unreachable registry is an error, not a no: ok=%v err=%v", ok, err)
+	}
+	if _, err := r.Exists(ctx, "deb", "curl", "7"); err == nil {
+		t.Error("an unknown source must be an error")
+	}
+}

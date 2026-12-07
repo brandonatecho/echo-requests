@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/brandonatecho/echo-requests/cover"
@@ -25,7 +26,8 @@ const (
 	Available   Status = "available"    // Echo serves this version
 	UnderReview Status = "under_review" // in Echo's vetting window; installable once review completes
 	Restricted  Status = "restricted"   // Echo blocks this version (flagged malicious); never worked around
-	Missing     Status = "missing"      // Echo does not have it: can be requested
+	Missing     Status = "missing"      // Echo does not have it, and the public registry does: can be requested
+	NotPublic   Status = "not_public"   // not on the ecosystem's public registry (private package, or never published): Echo only builds public packages, so never requested
 	Unknown     Status = "unknown"      // could not be determined (see Detail); never requested
 )
 
@@ -63,10 +65,18 @@ type Echo interface {
 // Latest finds the newest version of a package. *resolve.Resolver.Latest implements it.
 type Latest func(ctx context.Context, source, name string) (string, error)
 
+// Exists reports whether the public registry publishes an exact version. *resolve.Resolver.Exists
+// implements it.
+type Exists func(ctx context.Context, source, name, version string) (bool, error)
+
 // Checker runs checks. Concurrency defaults to 8.
 type Checker struct {
-	Echo        Echo
-	Latest      Latest
+	Echo   Echo
+	Latest Latest
+	// Upstream, when set, confirms that a version Echo does not have is published on the public
+	// registry before it can be requested. Echo only builds public packages, so a private package or a
+	// version that was never published would be refused. Without it nothing is verified.
+	Upstream    Exists
 	Concurrency int
 }
 
@@ -164,6 +174,7 @@ func (c *Checker) Check(ctx context.Context, results []*manifest.Result) *Report
 		}
 		rep.Entries = append(rep.Entries, e)
 	}
+	c.verifyUpstream(ctx, rep.Entries, sem)
 	sort.SliceStable(rep.Entries, func(i, j int) bool {
 		a, b := rep.Entries[i], rep.Entries[j]
 		if ra, rb := rank(a.Status), rank(b.Status); ra != rb {
@@ -186,14 +197,62 @@ func rank(s Status) int {
 		return 0
 	case Restricted:
 		return 1
-	case Unknown:
+	case NotPublic:
 		return 2
-	case UnderReview:
+	case Unknown:
 		return 3
-	case Available:
+	case UnderReview:
 		return 4
+	case Available:
+		return 5
 	}
-	return 5
+	return 6
+}
+
+// verifyUpstream confirms, for each pinned version Echo is missing, that the public registry
+// publishes it. A version that is not there becomes NotPublic and is never requested. Maven is the
+// one ecosystem where the same release can be spelled two ways: Spring before 5.3 is published with a
+// ".RELEASE" suffix, so 5.2.9 is looked up as 5.2.9.RELEASE and the request uses what the registry has.
+// A registry that cannot be reached leaves the entry Missing, with a note, rather than blocking it.
+func (c *Checker) verifyUpstream(ctx context.Context, entries []Entry, sem chan struct{}) {
+	if c.Upstream == nil {
+		return
+	}
+	var wg sync.WaitGroup
+	for i := range entries {
+		e := &entries[i]
+		if e.Status != Missing || e.VersionFrom != "pinned" {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			ok, err := c.Upstream(ctx, e.Source, e.Name, e.Checked)
+			switch {
+			case err != nil:
+				e.Detail += " (could not confirm it is on the public registry: " + err.Error() + ")"
+				return
+			case ok:
+				return
+			}
+			if e.Source == "maven" && !strings.HasSuffix(e.Checked, ".RELEASE") {
+				twin := e.Checked + ".RELEASE"
+				if tok, terr := c.Upstream(ctx, e.Source, e.Name, twin); terr == nil && tok {
+					was := e.Checked
+					info, perr := c.Echo.PackageVersion(ctx, e.Source, e.Name, twin)
+					e.Checked, e.Request, e.EchoVersion = twin, "", ""
+					classify(e, info, perr)
+					e.Detail = "the public registry publishes " + was + " as " + twin + "; " + e.Detail
+					return
+				}
+			}
+			e.Status, e.Request, e.EchoVersion = NotPublic, "", ""
+			e.Detail = "not found on the public registry (a private or internal package, or a version that was never published). Echo only builds public packages, so it is not requested"
+		}()
+	}
+	wg.Wait()
 }
 
 func classify(e *Entry, info *echoreq.VersionInfo, err error) {
@@ -217,31 +276,51 @@ func classify(e *Entry, info *echoreq.VersionInfo, err error) {
 		e.Status, e.EchoVersion = Available, info.Version
 	}
 	if e.Status == Missing {
-		e.Request = echoreq.RequestValue(e.Source, e.Name, e.Checked)
+		e.Request = echoreq.RequestValue(e.Source, e.Name, requestVersion(e.Source, e.Checked))
 	}
+}
+
+// requestVersion is the spelling Echo needs: Go versions carry the "v" prefix (the module proxy only
+// knows v1.2.3, so a bare 1.2.3 would be refused).
+func requestVersion(source, v string) string {
+	if source == "golang" && !strings.HasPrefix(v, "v") {
+		return "v" + v
+	}
+	return v
+}
+
+// RequestedState is where a value that was already requested stands, so it is not just "left out":
+// a request Echo is not adding (with the reason) reads very differently from one still in review.
+type RequestedState struct {
+	Value         string `json:"value"`
+	RequestID     int    `json:"requestId"`
+	Status        string `json:"status,omitempty"` // pending | accepted | completed | failed; empty if it could not be read
+	FailureReason string `json:"failureReason,omitempty"`
 }
 
 // Filing is what asking Echo for the missing dependencies did (or, for a plan, would do).
 type Filing struct {
-	Submitted        bool         `json:"submitted"` // false: nothing was filed
-	ToFile           []string     `json:"toFile"`
-	AlreadyRequested []string     `json:"alreadyRequested"`
-	Filed            []string     `json:"filed"`
-	RequestIDs       []int        `json:"requestIds"`
-	Refused          []cover.Skip `json:"refused"`
+	Submitted        bool             `json:"submitted"` // false: nothing was filed
+	ToFile           []string         `json:"toFile"`
+	AlreadyRequested []string         `json:"alreadyRequested"`
+	AlreadyDetail    []RequestedState `json:"alreadyDetail"`
+	Filed            []string         `json:"filed"`
+	RequestIDs       []int            `json:"requestIds"`
+	Refused          []cover.Skip     `json:"refused"`
 }
 
 // Service is what Request needs from Echo. *echoreq.Client implements it.
 type Service interface {
 	ListRequests(ctx context.Context) ([]echoreq.RequestItem, error)
 	CreateLibraryRequest(ctx context.Context, values []string) (int, error)
+	Status(ctx context.Context, requestID int) (*echoreq.RequestStatus, error)
 }
 
-// Request asks Echo for the Missing entries, leaving out values the account already requested.
-// Without submit it only reports what it would file. Restricted, under-review and unknown
-// entries are never requested.
+// Request asks Echo for the Missing entries, leaving out values the account already requested (and
+// saying where each of those stands). Without submit it only reports what it would file. Restricted,
+// under-review, not-public and unknown entries are never requested.
 func Request(ctx context.Context, svc Service, rep *Report, submit bool) (*Filing, error) {
-	f := &Filing{Submitted: submit, ToFile: []string{}, AlreadyRequested: []string{}, Filed: []string{}, RequestIDs: []int{}, Refused: []cover.Skip{}}
+	f := &Filing{Submitted: submit, ToFile: []string{}, AlreadyRequested: []string{}, AlreadyDetail: []RequestedState{}, Filed: []string{}, RequestIDs: []int{}, Refused: []cover.Skip{}}
 	var want []string
 	for _, e := range rep.Entries {
 		if e.Status == Missing {
@@ -255,24 +334,55 @@ func Request(ctx context.Context, svc Service, rep *Report, submit bool) (*Filin
 	if err != nil {
 		return nil, err
 	}
-	have := map[string]bool{}
+	have := map[string]echoreq.RequestItem{}
 	for _, it := range items {
 		if it.ArtifactType == "library" {
-			have[cover.RequestKey(it.RequestedValue)] = true
+			have[cover.RequestKey(it.RequestedValue)] = it
 		}
 	}
+	seen := map[string]bool{}
 	for _, v := range want {
-		if have[cover.RequestKey(v)] {
+		k := cover.RequestKey(v)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		if it, ok := have[k]; ok {
 			f.AlreadyRequested = append(f.AlreadyRequested, v)
+			f.AlreadyDetail = append(f.AlreadyDetail, RequestedState{Value: v, RequestID: it.RequestID})
 		} else {
 			f.ToFile = append(f.ToFile, v)
 		}
 	}
 	sort.Strings(f.ToFile)
 	sort.Strings(f.AlreadyRequested)
+	sort.Slice(f.AlreadyDetail, func(i, j int) bool { return f.AlreadyDetail[i].Value < f.AlreadyDetail[j].Value })
+	fillStates(ctx, svc, f.AlreadyDetail)
 	if !submit || len(f.ToFile) == 0 {
 		return f, nil
 	}
 	f.Filed, f.RequestIDs, f.Refused, err = cover.File(ctx, svc, f.ToFile)
 	return f, err
+}
+
+// fillStates reads where each already-requested value stands. Best effort: a value whose state cannot
+// be read keeps an empty Status.
+func fillStates(ctx context.Context, svc Service, states []RequestedState) {
+	byRequest := map[int]*echoreq.RequestStatus{}
+	for i := range states {
+		id := states[i].RequestID
+		st, done := byRequest[id]
+		if !done {
+			st, _ = svc.Status(ctx, id) // nil on error
+			byRequest[id] = st
+		}
+		if st == nil {
+			continue
+		}
+		for _, it := range st.Items {
+			if cover.RequestKey(it.RequestedValue) == cover.RequestKey(states[i].Value) {
+				states[i].Status, states[i].FailureReason = it.Status, it.FailureReason
+			}
+		}
+	}
 }

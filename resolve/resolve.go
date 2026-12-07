@@ -223,3 +223,86 @@ func goEscape(p string) string {
 	}
 	return b.String()
 }
+
+// Exists reports whether the public registry publishes this exact version of a package. Echo builds
+// only what is on the public registries: a private or internal package, or a version that was never
+// published, is refused ("Echo couldn't find the package or that version in its ecosystem's public
+// registry"), so asking for it only wastes a request. A registry that cannot be reached returns an
+// error, which is not the same as "no".
+func (r *Resolver) Exists(ctx context.Context, source, name, version string) (bool, error) {
+	key := "exists\x00" + source + "\x00" + name + "\x00" + version
+	r.mu.Lock()
+	if r.cache == nil {
+		r.cache = map[string]result{}
+	}
+	if c, ok := r.cache[key]; ok {
+		r.mu.Unlock()
+		return c.v == "yes", c.err
+	}
+	r.mu.Unlock()
+	ok, err := r.exists(ctx, source, name, version)
+	if ctx.Err() == nil {
+		v := "no"
+		if ok {
+			v = "yes"
+		}
+		r.mu.Lock()
+		r.cache[key] = result{v, err}
+		r.mu.Unlock()
+	}
+	return ok, err
+}
+
+func (r *Resolver) exists(ctx context.Context, source, name, version string) (bool, error) {
+	base, err := r.base(source)
+	if err != nil {
+		return false, err
+	}
+	probe := func(u string) (bool, error) {
+		_, err := r.getBody(ctx, u)
+		if errors.Is(err, ErrNotFound) {
+			return false, nil
+		}
+		return err == nil, err
+	}
+	switch source {
+	case "npm":
+		return probe(base + "/" + url.PathEscape(name) + "/" + url.PathEscape(version))
+	case "pypi":
+		return probe(base + "/pypi/" + url.PathEscape(name) + "/" + url.PathEscape(version) + "/json")
+	case "maven":
+		g, a, ok := strings.Cut(name, ":")
+		if !ok {
+			return false, fmt.Errorf("maven name %q is not group:artifact", name)
+		}
+		// the validator Echo uses fetches the POM at exactly this path
+		return probe(base + "/" + strings.ReplaceAll(g, ".", "/") + "/" + a + "/" + version + "/" + a + "-" + version + ".pom")
+	case "golang":
+		if !strings.HasPrefix(version, "v") {
+			version = "v" + version // the Go proxy only knows v-prefixed versions
+		}
+		return probe(base + "/" + goEscape(name) + "/@v/" + goEscape(version) + ".info")
+	case "nuget":
+		b, err := r.getBody(ctx, base+"/v3-flatcontainer/"+url.PathEscape(strings.ToLower(name))+"/index.json")
+		if errors.Is(err, ErrNotFound) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		var d struct {
+			Versions []string `json:"versions"`
+		}
+		if err := json.Unmarshal(b, &d); err != nil {
+			return false, err
+		}
+		want := strings.ToLower(strings.SplitN(version, "+", 2)[0])
+		for _, v := range d.Versions {
+			if strings.ToLower(strings.SplitN(v, "+", 2)[0]) == want {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+	return false, fmt.Errorf("no public registry known for %q", source)
+}

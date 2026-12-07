@@ -151,3 +151,15 @@ func TestRunAgainstFakeEcho(t *testing.T) {
 		t.Fatalf("out=%+v posts=%d", out, posts.Load())
 	}
 }
+
+func TestRequestKeyTreatsMavenReleaseTwinsAsOne(t *testing.T) {
+	if RequestKey("maven/org.springframework:spring-webmvc=5.2.9") != RequestKey("MAVEN/org.springframework:spring-webmvc=5.2.9.RELEASE") {
+		t.Error("5.2.9 and 5.2.9.RELEASE are one Spring release")
+	}
+	if RequestKey("maven/a:b=1.0.RELEASE") == RequestKey("maven/a:b=1.1") {
+		t.Error("different versions stay different")
+	}
+	if RequestKey("npm/x=1.0.RELEASE") == RequestKey("npm/x=1.0") {
+		t.Error("the suffix is a Maven convention only")
+	}
+}

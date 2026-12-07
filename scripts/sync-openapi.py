@@ -16,6 +16,7 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "echoreq" / "testdata" / 
 # fails if one of these is missing from the spec.
 USED = [
     ("/api/v2/auth/token", "get"),
+    ("/api/v2/auth/me", "get"),
     ("/api/v2/packages/{source}/{name}", "get"),
     ("/api/v2/packages/{source}/{name}/versions", "get"),
     ("/api/v2/requests", "get"),

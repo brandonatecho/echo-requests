@@ -71,7 +71,7 @@ export default function App() {
             {result && (
               <div ref={top} className="grid scroll-mt-6 gap-4">
                 <Results result={result} />
-                <RequestCard key={result.entries.length + result.filing.toFile.join()} filing={result.filing} />
+                <RequestCard key={result.entries.length + result.filing.toFile.join()} filing={result.filing} filingAs={result.filingAs} />
               </div>
             )}
           </TabsContent>

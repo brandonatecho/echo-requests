@@ -42,6 +42,7 @@ const (
 type Echo interface {
 	check.Echo
 	check.Service
+	Whoami(ctx context.Context) (*echoreq.Me, error)
 }
 
 // Server is the upload page and its API. Requests are filed with the Echo access key the
@@ -49,6 +50,8 @@ type Echo interface {
 type Server struct {
 	Echo   Echo
 	Latest check.Latest
+	// Upstream confirms a version is on the public registry before it can be requested; nil skips it.
+	Upstream check.Exists
 	// AllowedHosts, when set, restricts the server to requests whose Host header names one of
 	// these (host or host:port). It stops a web page the user visits from reaching a server on
 	// localhost through DNS rebinding.
@@ -181,6 +184,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 type CheckResponse struct {
 	*check.Report
 	Filing *check.Filing `json:"filing"` // what a request would file; nothing has been filed
+	// FilingAs says who a request would be filed for, when there is something to file.
+	FilingAs string `json:"filingAs,omitempty"`
 }
 
 func (s *Server) check(w http.ResponseWriter, r *http.Request) {
@@ -243,13 +248,17 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
-	rep := (&check.Checker{Echo: s.Echo, Latest: s.Latest}).Check(ctx, results)
+	rep := (&check.Checker{Echo: s.Echo, Latest: s.Latest, Upstream: s.Upstream}).Check(ctx, results)
 	filing, err := check.Request(ctx, s.Echo, rep, false)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "could not read your existing requests: "+err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, CheckResponse{Report: rep, Filing: filing})
+	resp := CheckResponse{Report: rep, Filing: filing}
+	if len(filing.ToFile) > 0 {
+		resp.FilingAs = echoreq.FilingAs(ctx, s.Echo)
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 type requestBody struct {

@@ -10,6 +10,7 @@ echo-requests submit requirements.txt package.json      # the same, then request
 echo-requests plan   --values list.txt                  # a plain list; "-" reads standard input
 echo-requests plan   --json go.mod                      # machine-readable
 echo-requests plan   --fail-on-missing pom.xml          # exit 1 if anything is missing (CI)
+echo-requests plan   --no-registry-check go.mod         # don't confirm on the public registries that missing versions exist
 
 echo-requests list                                      # library values you have already requested
 echo-requests status 123                                # progress of a request that submit filed
@@ -22,6 +23,8 @@ echo-requests docs                                      # list these guides; `ec
 lists (repeatable). Several files are checked together.
 
 `plan` never files anything. `submit` files only what `plan` would list as missing, minus what you have already requested.
+Values you already requested are listed with where they stand (including Echo's reason if it is not adding them), and
+`submit` prints who the request is filed for before it says what it filed.
 
 ## Reading the output
 

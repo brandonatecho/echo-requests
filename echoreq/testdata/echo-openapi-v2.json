@@ -971,6 +971,141 @@
           "pagination"
         ],
         "type": "object"
+      },
+      "UserDetailsResponseSchemaDTO": {
+        "properties": {
+          "OAuth": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "OAuth provider configurations",
+            "properties": {},
+            "type": "object"
+          },
+          "SAML": {
+            "description": "Whether SAML (Security Assertion Markup Language) authentication is enabled for the user",
+            "type": "boolean"
+          },
+          "SCIM": {
+            "description": "Whether SCIM (System for Cross-domain Identity Management) authentication is enabled for the user",
+            "type": "boolean"
+          },
+          "TOTP": {
+            "description": "Whether Time-based One-Time Password (TOTP) authentication is enabled for the user",
+            "type": "boolean"
+          },
+          "createdTime": {
+            "description": "The time the user was created",
+            "type": "number"
+          },
+          "customAttributes": {
+            "additionalProperties": {},
+            "description": "Custom user attributes",
+            "properties": {},
+            "type": "object"
+          },
+          "email": {
+            "description": "User's email address",
+            "type": "string"
+          },
+          "familyName": {
+            "description": "User's last name",
+            "type": "string"
+          },
+          "givenName": {
+            "description": "User's first name",
+            "type": "string"
+          },
+          "loginIds": {
+            "description": "Array of login identifiers associated with the user",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "middleName": {
+            "description": "User's middle name",
+            "type": "string"
+          },
+          "name": {
+            "description": "User's full name",
+            "type": "string"
+          },
+          "password": {
+            "description": "Whether the user has a password set and is using password authentication",
+            "type": "boolean"
+          },
+          "phone": {
+            "description": "User's phone number",
+            "type": "string"
+          },
+          "picture": {
+            "description": "URL or path to the user's profile picture",
+            "type": "string"
+          },
+          "roleNames": {
+            "description": "Array of role names assigned to the user",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Current status of the user account",
+            "type": "string"
+          },
+          "userId": {
+            "description": "Unique identifier for the user",
+            "type": "string"
+          },
+          "userTenants": {
+            "description": "Array of tenant associations for the user",
+            "items": {
+              "properties": {
+                "roleNames": {
+                  "description": "Array of role names assigned to the user for this tenant",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "tenantId": {
+                  "description": "Unique identifier for the tenant",
+                  "type": "string"
+                },
+                "tenantName": {
+                  "description": "Name of the tenant",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tenantId",
+                "tenantName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "verifiedEmail": {
+            "description": "Whether the user's email address has been verified",
+            "type": "boolean"
+          },
+          "verifiedPhone": {
+            "description": "Whether the user's phone number has been verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "loginIds",
+          "userId",
+          "createdTime",
+          "TOTP",
+          "SAML",
+          "SCIM",
+          "password",
+          "status"
+        ],
+        "type": "object"
       }
     }
   },
@@ -980,6 +1115,76 @@
   },
   "openapi": "3.1.1",
   "paths": {
+    "/api/v2/auth/me": {
+      "get": {
+        "description": "Retrieves the user behind the current credentials: the signed-in user for a user session, or the key's owner for a personal API key. Organization-owned API keys have no user and get 403.",
+        "operationId": "ApiAuthController_getCurrentUserDetails_v2",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "SAML": false,
+                  "TOTP": false,
+                  "email": "user@example.com",
+                  "loginIds": [
+                    "user@example.com"
+                  ],
+                  "name": "John Doe",
+                  "roleNames": [
+                    "Admin",
+                    "User"
+                  ],
+                  "status": "active",
+                  "userId": "user-123",
+                  "userTenants": [
+                    {
+                      "roleNames": [
+                        "Admin"
+                      ],
+                      "tenantId": "tenant-456",
+                      "tenantName": "Acme Corp"
+                    }
+                  ],
+                  "verifiedEmail": true,
+                  "verifiedPhone": false
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetailsResponseSchemaDTO"
+                }
+              }
+            },
+            "description": "User details retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs\n\nPersonal action. Requires a user session or personal API key; organization-owned API keys are not allowed."
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get current user details",
+        "tags": [
+          "Tenant management"
+        ],
+        "x-personal-action": true
+      }
+    },
     "/api/v2/auth/token": {
       "get": {
         "description": "Exchanges a basic auth access key for a JWT token that can be used for authentication",

@@ -1,7 +1,8 @@
 # Supported files
 
-The file's name decides how it is read. Everything is read locally; only package names and versions go to Echo and,
-for unpinned dependencies, package names go to the ecosystem's public registry.
+The file's name decides how it is read. Everything is read locally. Package names and versions go to Echo; the ecosystem's public registry
+sees the names of unpinned dependencies (to find their latest version) and the names and versions of dependencies Echo
+is missing (to confirm they are published), as explained in [Configuration and security](05-configuration-and-security.md#what-is-sent-where).
 
 | File | Ecosystem | What is read |
 |---|---|---|
@@ -34,6 +35,23 @@ that exists only on a private registry has no public latest version, so it is re
 
 A range is not narrowed to the newest version that satisfies it: `^18.2` is checked at the latest 18.x **or later**, because
 that is what "unpinned" means here. Pin the version, or paste `npm/react=18.3.1`, to check a specific one.
+
+## Only public packages can be requested
+
+Echo builds what the public registries publish. Before a missing version is requested, the registry is asked whether it
+publishes that exact version (npm and PyPI by version, Maven Central by the POM, NuGet by its version list, the Go proxy
+by `.info`). If not, the dependency is reported as **Not on public registry** and is not requested: a private or internal
+package, or a version that was never published, would only be refused.
+
+Two spellings matter and are handled for you:
+
+- **Maven `.RELEASE`.** Spring before 5.3 is published as `5.2.9.RELEASE`, not `5.2.9`. If only the suffixed form exists,
+  that is what is checked against Echo and requested.
+- **Go `v` prefix.** The Go proxy only knows `v1.79.2`, so Go versions are always requested with the `v`.
+
+If the registry can't be reached, the dependency stays **Missing** with a note that it could not be confirmed, rather than
+being blocked. Pass `--no-registry-check` (`plan`, `submit` and `serve`) to skip this confirmation, for example when
+package names must not leave your network; private packages are then not told apart from public ones.
 
 ## What is left out, and why
 

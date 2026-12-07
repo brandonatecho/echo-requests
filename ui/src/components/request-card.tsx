@@ -5,14 +5,15 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { requestPackages, type Filing } from "@/lib/api"
+import { requestStateLabel } from "@/lib/status"
 
 /** Step 3: ask Echo for what it doesn't have. Nothing is filed until the button is pressed. */
-export function RequestCard({ filing }: { filing: Filing }) {
+export function RequestCard({ filing, filingAs }: { filing: Filing; filingAs?: string }) {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<Filing | null>(null)
   const [error, setError] = useState("")
 
-  if (filing.toFile.length === 0 && filing.alreadyRequested.length === 0) return null
+  if (filing.toFile.length === 0 && filing.alreadyDetail.length === 0) return null
 
   const send = async () => {
     setBusy(true)
@@ -42,10 +43,21 @@ export function RequestCard({ filing }: { filing: Filing }) {
             {filing.toFile.map((v) => <li key={v}>{v}</li>)}
           </ul>
         )}
-        {filing.alreadyRequested.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Already requested, left out ({filing.alreadyRequested.length}): <span className="font-mono">{filing.alreadyRequested.join(", ")}</span>
-          </p>
+        {filing.alreadyDetail.length > 0 && (
+          <div className="grid gap-1 text-xs">
+            <p className="text-muted-foreground">Already requested, so left out ({filing.alreadyDetail.length}):</p>
+            <ul className="grid gap-1">
+              {filing.alreadyDetail.map((a) => (
+                <li key={a.value}>
+                  <span className="font-mono">{a.value}</span>
+                  <span className="text-muted-foreground"> · request {a.requestId}{requestStateLabel(a) && `: ${requestStateLabel(a)}`}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {filingAs && filing.toFile.length > 0 && !done && (
+          <p className="text-xs text-muted-foreground">Requests are filed for <span className="font-medium text-foreground">{filingAs}</span>.</p>
         )}
         {done ? (
           <Alert>

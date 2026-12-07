@@ -10,6 +10,9 @@
 | Everything shows **Could not check** with "the Echo lookup failed" | Echo was unreachable, or the key can't read the catalog. The detail on each row says which. |
 | A package shows **Could not check** with "not found on the public registry" | It is unpinned and has no public latest version, usually because it is private. Pin its version (or paste `source/name=version`) to check that version. |
 | A package you use is **Missing**, but you think Echo has it | Echo serves libraries per version. It may carry the package but not that version; the row says which. Request the version, or move to one Echo has. |
+| **Not on public registry** | The package or that exact version isn't on the ecosystem's public registry: a private or internal package, or a version that was never published (for a Maven version, both `5.2.9` and `5.2.9.RELEASE` were tried). Echo only builds public packages, so it isn't requested. Check the spelling and version; for a private package there is nothing to request. |
+| "Already requested", and Echo is not adding it | The earlier request was refused; the card or output gives Echo's reason, for example that the package or version isn't in the public registry. Fix the cause (usually the version) and request the corrected value. Asking again with the identical value only links to the old request. |
+| "could not confirm it is on the public registry" | The registry couldn't be reached, so the version stayed requestable. Echo checks the value again when it receives the request and reports a reason if it refuses it. |
 | **Under review** | The version is in Echo's vetting window. It becomes installable when review completes, usually within 48 hours. Don't request it. |
 | **Blocked** | Echo flagged that version as malicious and won't serve it. Move to a different version. |
 | "`-r base.txt` is not followed" under *Not checked* | The requirements file includes another file. Upload that file too. |

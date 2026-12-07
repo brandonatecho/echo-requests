@@ -29,9 +29,9 @@ import (
 const usage = `echo-requests — check a project's dependencies against Echo, and request the ones Echo does not have.
 
 Usage:
-  echo-requests plan   [--json] [--fail-on-missing] FILE... [--values LIST]...   check; files nothing
-  echo-requests submit [--json] [--fail-on-missing] FILE... [--values LIST]...   check, then request what is missing
-  echo-requests serve  [--addr 127.0.0.1:8090]                                   web page: upload files, see the answer, request
+  echo-requests plan   [--json] [--fail-on-missing] [--no-registry-check] FILE... [--values LIST]...   check; files nothing
+  echo-requests submit [--json] [--fail-on-missing] [--no-registry-check] FILE... [--values LIST]...   check, then request what is missing
+  echo-requests serve  [--addr 127.0.0.1:8090] [--no-registry-check]                                   web page: upload files, see the answer, request
   echo-requests list   [--json]                                                  library values already requested
   echo-requests status [--json] REQUEST_ID                                       progress of a request submit filed
   echo-requests docs [GUIDE]                                                     list the built-in guides, or print one
@@ -44,8 +44,9 @@ or a CycloneDX JSON SBOM. --values takes a plain list, one source/name=version p
 
 A dependency the file pins is checked at that version. One it does not pin (no version, or a range
 such as ^1.2 or >=2) is checked at the latest version on its public registry. Each one gets an
-answer: Echo has it (patched or plain), under review, blocked, missing, or could not be checked.
-Only missing ones are requested, and only if they are not already requested.
+answer: Echo has it (patched or plain), under review, blocked, missing, not on a public registry, or could not
+be checked. Only missing ones are requested, only if the public registry publishes that exact version (Echo builds
+public packages only), and only if they are not already requested.
 
 Environment:
   ECHO_KEY_NAME, ECHO_KEY   Echo Images & Platform access key (Settings → Keys). Its role needs
@@ -136,6 +137,7 @@ func cmdRun(ctx context.Context, args []string, submit bool) error {
 	fs := flag.NewFlagSet(name, flag.ExitOnError)
 	asJSON := fs.Bool("json", false, "print the report as JSON")
 	failOnMissing := fs.Bool("fail-on-missing", false, "exit 1 when Echo is missing any dependency (for CI)")
+	noRegistryCheck := fs.Bool("no-registry-check", false, "do not confirm on the public registries that missing versions exist (nothing about them is sent there; private packages are then not told apart)")
 	var lists multi
 	fs.Var(&lists, "values", "plain list, one source/name=version (or source/name for the latest) per line; - is stdin (repeatable)")
 	files, err := parseArgs(fs, args)
@@ -180,18 +182,28 @@ func cmdRun(ctx context.Context, args []string, submit bool) error {
 	if err != nil {
 		return err
 	}
-	rep := (&check.Checker{Echo: c, Latest: resolve.New().Latest}).Check(ctx, results)
+	reg := resolve.New()
+	chk := &check.Checker{Echo: c, Latest: reg.Latest, Upstream: reg.Exists}
+	if *noRegistryCheck {
+		chk.Upstream = nil
+	}
+	rep := chk.Check(ctx, results)
 	filing, err := check.Request(ctx, c, rep, submit)
+	filingAs := ""
+	if filing != nil && (len(filing.ToFile) > 0 || len(filing.Filed) > 0) {
+		filingAs = echoreq.FilingAs(ctx, c)
+	}
 	if filing != nil {
 		if *asJSON {
 			if jerr := encode(struct {
 				*check.Report
-				Filing *check.Filing `json:"filing"`
-			}{rep, filing}); jerr != nil && err == nil {
+				Filing   *check.Filing `json:"filing"`
+				FilingAs string        `json:"filingAs,omitempty"`
+			}{rep, filing, filingAs}); jerr != nil && err == nil {
 				err = jerr
 			}
 		} else {
-			printReport(os.Stdout, rep, filing)
+			printReport(os.Stdout, rep, filing, filingAs)
 		}
 	}
 	if err == nil && *failOnMissing && rep.Counts[check.Missing] > 0 {
@@ -207,19 +219,20 @@ var statusText = map[check.Status]string{
 	check.UnderReview: "Echo has it, under review (not installable yet)",
 	check.Restricted:  "Echo blocks this version",
 	check.Missing:     "Echo does not have it",
+	check.NotPublic:   "not on the public registry, so Echo can't build it",
 	check.Unknown:     "could not be checked",
 }
 
 // printReport is best-effort terminal output; write errors are not actionable.
-func printReport(w io.Writer, rep *check.Report, f *check.Filing) {
+func printReport(w io.Writer, rep *check.Report, f *check.Filing, filingAs string) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
 	p("Checked %d dependencies from %d files.\n", len(rep.Entries), len(rep.Files))
-	for _, st := range []check.Status{check.Missing, check.Restricted, check.Unknown, check.UnderReview, check.Available, check.Patched} {
+	for _, st := range []check.Status{check.Missing, check.Restricted, check.NotPublic, check.Unknown, check.UnderReview, check.Available, check.Patched} {
 		if n := rep.Counts[st]; n > 0 {
 			p("  %3d  %s\n", n, statusText[st])
 		}
 	}
-	for _, st := range []check.Status{check.Missing, check.Restricted, check.Unknown, check.UnderReview} {
+	for _, st := range []check.Status{check.Missing, check.Restricted, check.NotPublic, check.Unknown, check.UnderReview} {
 		var rows []check.Entry
 		for _, e := range rep.Entries {
 			if e.Status == st {
@@ -247,8 +260,21 @@ func printReport(w io.Writer, rep *check.Report, f *check.Filing) {
 	if f == nil {
 		return
 	}
-	if len(f.AlreadyRequested) > 0 {
-		p("\nAlready requested, left out (%d): %s\n", len(f.AlreadyRequested), strings.Join(f.AlreadyRequested, ", "))
+	if len(f.AlreadyDetail) > 0 {
+		p("\nAlready requested, left out (%d):\n", len(f.AlreadyDetail))
+		for _, a := range f.AlreadyDetail {
+			line := fmt.Sprintf("  %-60s request %d", a.Value, a.RequestID)
+			if a.Status != "" {
+				line += ": " + plainStatus(a.Status)
+			}
+			if a.FailureReason != "" {
+				line += " (" + a.FailureReason + ")"
+			}
+			p("%s\n", line)
+		}
+	}
+	if filingAs != "" && (len(f.ToFile) > 0 || len(f.Filed) > 0) {
+		p("\nRequests are filed for: %s\n", filingAs)
 	}
 	switch {
 	case f.Submitted && len(f.Filed) > 0:
@@ -297,6 +323,7 @@ func cmdDocs(args []string) error {
 func cmdServe(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	addr := fs.String("addr", "127.0.0.1:8090", "address to listen on")
+	noRegistryCheck := fs.Bool("no-registry-check", false, "do not confirm on the public registries that missing versions exist")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
@@ -304,7 +331,11 @@ func cmdServe(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	srv := &web.Server{Echo: c, Latest: resolve.New().Latest}
+	reg := resolve.New()
+	srv := &web.Server{Echo: c, Latest: reg.Latest, Upstream: reg.Exists}
+	if *noRegistryCheck {
+		srv.Upstream = nil
+	}
 	host, _, _ := net.SplitHostPort(*addr)
 	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
 		srv.AllowedHosts = web.LoopbackHosts(*addr)

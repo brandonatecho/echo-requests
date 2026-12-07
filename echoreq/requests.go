@@ -124,3 +124,47 @@ func (c *Client) Status(ctx context.Context, requestID int) (*RequestStatus, err
 	}
 	return &st, nil
 }
+
+// ErrNoUser means the access key belongs to the organization rather than a user, so there is no
+// person to name (GET /api/v2/auth/me answers 403 for such keys).
+var ErrNoUser = errors.New("the access key belongs to the organization, not to a user")
+
+// Me is the user behind the access key.
+type Me struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// Whoami names the user a request will be filed for (GET /api/v2/auth/me): the key's owner for a
+// personal key. An organization-owned key has no user and returns ErrNoUser.
+func (c *Client) Whoami(ctx context.Context) (*Me, error) {
+	b, err := c.Do(ctx, http.MethodGet, "/api/v2/auth/me", nil)
+	switch {
+	case IsStatus(err, http.StatusForbidden):
+		return nil, ErrNoUser
+	case err != nil:
+		return nil, err
+	}
+	var m Me
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, fmt.Errorf("parse auth/me: %w", err)
+	}
+	return &m, nil
+}
+
+// FilingAs words who requests are filed for, for showing next to the button that files them. It is
+// best effort and never an error: "" when it cannot be told.
+func FilingAs(ctx context.Context, c interface {
+	Whoami(ctx context.Context) (*Me, error)
+}) string {
+	m, err := c.Whoami(ctx)
+	switch {
+	case errors.Is(err, ErrNoUser):
+		return "your organization (this access key belongs to the organization, not to a user)"
+	case err != nil || m == nil:
+		return ""
+	case m.Name != "" && m.Email != "":
+		return m.Name + " <" + m.Email + ">"
+	}
+	return m.Email + m.Name
+}
