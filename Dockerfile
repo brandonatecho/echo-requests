@@ -1,6 +1,7 @@
 # Builds the web page and the program from source and runs the page as an unprivileged user.
-FROM node:24-alpine AS ui
-RUN corepack enable
+FROM node:26-alpine AS ui
+# Node 25+ no longer bundles corepack, so install the pnpm that ui/package.json pins
+RUN npm install --global pnpm@10.34.9
 WORKDIR /src/ui
 COPY ui/package.json ui/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile

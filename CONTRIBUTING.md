@@ -2,7 +2,7 @@
 
 ## Setup
 
-Go (see `go.mod`), Node 24 with pnpm 10, and optionally Docker.
+Go (see `go.mod`), Node 26 with pnpm 10, and optionally Docker.
 
 ```sh
 brew install pre-commit changie golangci-lint gitleaks goreleaser cosign   # macOS

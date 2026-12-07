@@ -39,7 +39,7 @@ Alternatively, try to open it once, then go to *System Settings → Privacy & Se
 **Done** on the warning, not *Move to Trash*. Downloading with `curl` or `gh release download` does not add the flag, so it
 avoids the warning.
 
-**Option B: build from source.** You need Go (the version in `go.mod`), Node 24 and pnpm 10.
+**Option B: build from source.** You need Go (the version in `go.mod`), Node 26 and pnpm 10.
 
 ```sh
 git clone https://github.com/brandonatecho/echo-requests

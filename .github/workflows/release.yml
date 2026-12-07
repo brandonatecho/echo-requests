@@ -15,10 +15,10 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-go@v6
         with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with: { version: 10 }
       - uses: actions/setup-node@v5
-        with: { node-version: 24, cache: pnpm, cache-dependency-path: ui/pnpm-lock.yaml }
+        with: { node-version: 26, cache: pnpm, cache-dependency-path: ui/pnpm-lock.yaml }
       - uses: sigstore/cosign-installer@v3
       - uses: anchore/sbom-action/download-syft@v0
       - name: Release notes from changie
@@ -26,7 +26,7 @@ jobs:
           v="${GITHUB_REF_NAME}"
           test -f ".changes/${v}.md" || { echo "::error::missing .changes/${v}.md; run changie batch first"; exit 1; }
           cp ".changes/${v}.md" "$RUNNER_TEMP/notes.md"
-      - uses: goreleaser/goreleaser-action@v6
+      - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean --release-notes=${{ runner.temp }}/notes.md
