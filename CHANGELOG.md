@@ -9,6 +9,7 @@ Entries are managed with [changie](https://changie.dev): add one with `changie n
 
 ## [v0.2.0] - 2026-12-07
 ### Added
+- Versions Echo is missing are now confirmed on the ecosystem's public registry before they can be requested. A private or internal package, or a version that was never published, is reported as "Not on public registry" and is not requested, because Echo only builds public packages. --no-registry-check skips the confirmation
 - The page and the command line say who a request is filed for, and values that were already requested are listed with where they stand, including Echo's reason when it is not adding them, instead of just being left out
 ### Fixed
 - Maven versions the registry publishes with a .RELEASE suffix (Spring before 5.3) are checked and requested under that spelling, and a request filed as 5.2.9.RELEASE counts as filed for 5.2.9; Go versions are always requested with the v prefix
