@@ -15,6 +15,7 @@
 | "`-r base.txt` is not followed" under *Not checked* | The requirements file includes another file. Upload that file too. |
 | "version comes from a parent POM or BOM that was not uploaded" | Upload the parent `pom.xml` as well, or pin the version. Until then the dependency is checked at its latest version. |
 | The page says "the web UI is not built into this binary" | The binary was built without the page. Run `make ui build`, or use the Docker image. The command-line commands work either way. |
+| macOS: "Apple could not verify "echo-requests" is free of malware" | The release binary is not notarized yet. After verifying the download ([Install](01-install.md#1-the-program)), clear the quarantine flag with `xattr -d com.apple.quarantine echo-requests`. |
 | `unexpected Host header` or `cross-site request refused` | The page was opened under an address other than the one the program is listening on, or from another site. Open it at `http://127.0.0.1:8090` (or the address you gave `--addr`). |
 | "upload at least one file, or paste a list" | Nothing was added. |
 | "…is not a supported manifest" | The file name isn't one of the [supported files](03-supported-files.md). Rename it (a requirements file must have `requirements` in its path) or paste its contents as a list. |

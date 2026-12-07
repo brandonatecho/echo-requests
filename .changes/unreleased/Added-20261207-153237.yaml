@@ -1,3 +1,0 @@
-kind: Added
-body: 'Initial release: check the dependencies in requirements.txt, package.json, lockfiles, go.mod, pom.xml, NuGet files and CycloneDX SBOMs against Echo, per version (the pinned version, or the latest from the public registry when unpinned), and request the versions Echo does not have. Web page with built-in guides, command line (plan, submit, list, status, serve, docs) and a Go library'
-time: 2026-12-07T15:32:37.474622-07:00
