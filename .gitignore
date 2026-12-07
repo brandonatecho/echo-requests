@@ -1,0 +1,9 @@
+/dist/
+*.test
+.env
+ui/node_modules/
+ui/.vite/
+# the built UI is embedded into the binary; only .gitkeep is tracked so go:embed always has a directory
+/web/dist/*
+!/web/dist/.gitkeep
+.DS_Store

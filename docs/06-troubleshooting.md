@@ -1,0 +1,29 @@
+# Troubleshooting
+
+## Symptoms
+
+| Symptom | Cause and fix |
+|---|---|
+| `set ECHO_KEY_NAME and ECHO_KEY to an Echo Images & Platform access key` | The environment doesn't have the key. See [Configuration and security](05-configuration-and-security.md). |
+| `HTTP 401: the access key was rejected` | The key name or secret is wrong, or the key was revoked. Create a new **Images & Platform** key under *Settings → Keys*. The key name is the name you gave it, not your account email. |
+| `HTTP 403: the access key's role lacks the permission this needs` | Checking needs `repositories.read`; listing and `status` need `image_requests.read`; requesting needs `image_requests.write`. Ask an admin to adjust the key's role. An organization-wide key can be refused for requests, which act for a user; try a personal key. |
+| Everything shows **Could not check** with "the Echo lookup failed" | Echo was unreachable, or the key can't read the catalog. The detail on each row says which. |
+| A package shows **Could not check** with "not found on the public registry" | It is unpinned and has no public latest version, usually because it is private. Pin its version (or paste `source/name=version`) to check that version. |
+| A package you use is **Missing**, but you think Echo has it | Echo serves libraries per version. It may carry the package but not that version; the row says which. Request the version, or move to one Echo has. |
+| **Under review** | The version is in Echo's vetting window. It becomes installable when review completes, usually within 48 hours. Don't request it. |
+| **Blocked** | Echo flagged that version as malicious and won't serve it. Move to a different version. |
+| "`-r base.txt` is not followed" under *Not checked* | The requirements file includes another file. Upload that file too. |
+| "version comes from a parent POM or BOM that was not uploaded" | Upload the parent `pom.xml` as well, or pin the version. Until then the dependency is checked at its latest version. |
+| The page says "the web UI is not built into this binary" | The binary was built without the page. Run `make ui build`, or use the Docker image. The command-line commands work either way. |
+| `unexpected Host header` or `cross-site request refused` | The page was opened under an address other than the one the program is listening on, or from another site. Open it at `http://127.0.0.1:8090` (or the address you gave `--addr`). |
+| "upload at least one file, or paste a list" | Nothing was added. |
+| "…is not a supported manifest" | The file name isn't one of the [supported files](03-supported-files.md). Rename it (a requirements file must have `requirements` in its path) or paste its contents as a list. |
+| "…more than the 2000 this page checks at once" | Split the upload, or use `echo-requests plan` from a terminal. |
+| Echo refused a value ("Refused by Echo's format check") | Echo needs one exact version per library value. The reason is shown next to the value; the other values were still requested. |
+
+## Known limits
+
+- Ranges are checked at the latest version, not at the newest version that satisfies the range.
+- Only npm, PyPI, Maven, Go and NuGet libraries are checked. Operating system packages and images are not.
+- Maven `parent` and `import`-scoped BOMs, and Gradle files, are not followed.
+- Private registries aren't consulted for latest versions.

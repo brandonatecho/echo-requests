@@ -1,0 +1,42 @@
+# Keeps echoreq/testdata/echo-openapi-v2.json in step with Echo's published OpenAPI spec.
+# When the API changes it opens a PR; the contract test on that PR says whether the client
+# still matches. Nothing here needs an Echo key: the spec is public.
+name: spec-sync
+on:
+  schedule: [{ cron: "0 7 * * 1" }]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Refresh the vendored spec
+        run: python3 -I scripts/sync-openapi.py
+      - name: Contract test against the new spec
+        id: contract
+        continue-on-error: true
+        run: go test -count=1 ./echoreq
+      - name: Open a PR if the spec changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTRACT: ${{ steps.contract.outcome }}
+        run: |
+          if git diff --quiet -- echoreq/testdata/echo-openapi-v2.json; then echo "spec unchanged"; exit 0; fi
+          branch="spec-sync/$(date -u +%Y%m%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add echoreq/testdata/echo-openapi-v2.json
+          git commit -m "Refresh vendored Echo OpenAPI spec"
+          git push origin "$branch"
+          if [ "$CONTRACT" = "success" ]; then
+            note="The contract test passes against the new spec: the client still matches."
+          else
+            note="**The contract test FAILS against the new spec.** The Echo API changed in a way echoreq does not match; fix the client in this PR."
+          fi
+          gh pr create --title "Refresh vendored Echo OpenAPI spec" --body "$note"$'\n\n'"Source: https://api.echohq.com/swagger/v2-json (trimmed to the operations echoreq calls by scripts/sync-openapi.py)."

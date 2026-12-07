@@ -1,0 +1,1672 @@
+{
+  "components": {
+    "schemas": {
+      "ArtifactRequestBodyDTO": {
+        "properties": {
+          "findings": {
+            "description": "The requester's own security findings in the requested library version, one item per finding (subject to the server's per-request limit). Only on a library request with exactly one requested value with its version, as source/name=version, and requires Frontier access. Findings do not turn on frontierRequested; set frontierRequested: true separately only if you also want Echo Frontier to track and hunt the package. High and critical findings are verified, and patched if validation confirms them; medium, low, and info findings are recorded without verification; findings are skipped when the package has no allowed source URL.",
+            "items": {
+              "additionalProperties": false,
+              "description": "One security finding in the package's source code: where the vulnerable code is, its weakness class, and its severity",
+              "properties": {
+                "code_snippet": {
+                  "description": "The vulnerable lines, copied as they appear in file",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cvss_score": {
+                  "anyOf": [
+                    {
+                      "maximum": 10,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "CVSS 3.1 base score from 0 to 10 that cvss_vector gives"
+                },
+                "cvss_vector": {
+                  "anyOf": [
+                    {
+                      "format": "starts_with",
+                      "pattern": "^CVSS:3\\.1\\/.*",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "CVSS 3.1 vector, starting with CVSS:3.1/, e.g. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
+                },
+                "cwe": {
+                  "description": "CWE ID of the weakness, as CWE-<number>, e.g. CWE-918",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "description": "What the vulnerability is and how the vulnerable code behaves, in prose",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "exploit_scenario": {
+                  "description": "Step by step, how an attacker reaches and triggers the flaw",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "file": {
+                  "description": "Path of the vulnerable file, relative to the root of the package's source repository at that version, e.g. \"src/http/fetch.js\". Not a local or absolute path.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "impact": {
+                  "description": "What an attacker gains, e.g. reading files outside the upload directory",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line_end": {
+                  "anyOf": [
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Line in file where the vulnerable code ends, when it spans more than one line. Omit for a single line."
+                },
+                "line_start": {
+                  "description": "Line in file where the vulnerable code starts, counting from 1. 0 when the finding is about the file as a whole.",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "preconditions": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What must hold for the attack to work, one condition per item, e.g. \"The application passes user input to fetch()\""
+                },
+                "severity": {
+                  "description": "The submitter's assessment of the vulnerability's severity (critical, high, medium, low, or info). High and critical findings are verified, and patched if validation confirms them; medium, low, and info findings are recorded without verification. All findings for a request are skipped when the package has no allowed source URL.",
+                  "enum": [
+                    "critical",
+                    "high",
+                    "medium",
+                    "low",
+                    "info"
+                  ],
+                  "type": "string"
+                },
+                "sink_ref": {
+                  "description": "Where that input is used unsafely, as file:line relative to the repository root",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_ref": {
+                  "description": "Where untrusted input enters, as file:line relative to the repository root, e.g. \"src/server.js:42\"",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "description": "Short title of the vulnerability, e.g. \"SSRF via unvalidated redirect target in fetch()\"",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "vuln_class": {
+                  "description": "Weakness class as a short lowercase hyphenated name, e.g. ssrf, path-traversal, open-redirect, or sandbox-escape. other when no class fits; then say what it is in vuln_class_label.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "vuln_class_label": {
+                  "description": "The weakness class in the submitter's own words, e.g. \"DNS lookup during deserialization\"",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "file",
+                "line_start",
+                "vuln_class",
+                "severity"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "frontierRequested": {
+            "description": "Ask Echo to track the requested library versions with Frontier. Library requests only, and requires Frontier access. Independent of findings; omit or set to false when submitting findings without requesting Frontier tracking.",
+            "type": "boolean"
+          },
+          "requestedValues": {
+            "description": "Requested artifact values. Send each value as a string: for library and OS package requests source/name=version (for example npm/axios=1.6.7 or deb/curl=8.0.0), for images name:tag (for example nginx:1.27). A value can instead be its parts as JSON, matching the request type: { source, name, version } for library and OS package requests (for example { \"source\": \"npm\", \"name\": \"axios\", \"version\": \"1.6.7\" }), { name, tag? } for images, and { name, repositoryUrl? } for charts. Parts are stored as the same string.",
+            "items": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "A library or OS package by its parts, stored as source/name=version",
+                  "properties": {
+                    "name": {
+                      "description": "Package name as the source spells it, such as axios, @scope/pkg, io.netty:netty-codec-http or github.com/org/module",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "pattern": "^[^\\s=]+$",
+                      "type": "string"
+                    },
+                    "source": {
+                      "description": "Package source: one of npm, pypi, gem, maven, golang or nuget for a library, or deb for an OS package",
+                      "maxLength": 50,
+                      "minLength": 1,
+                      "pattern": "^[^\\s/=]+$",
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "Exact package version, such as 1.6.7",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "pattern": "^[^\\s=]+$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "name",
+                    "version"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "An image by its parts, stored as name:tag, or name without a tag",
+                  "properties": {
+                    "name": {
+                      "description": "Image name, such as nginx or bitnami/redis",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "pattern": "^[^\\s@]+$",
+                      "type": "string"
+                    },
+                    "tag": {
+                      "description": "Image tag, such as 1.27",
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[^\\s:@]+$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "A Helm chart by its parts, stored as name (repositoryUrl), or name without a repository",
+                  "properties": {
+                    "name": {
+                      "description": "Chart name, such as traefik or bitnami/fluent-bit",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "pattern": "^[^\\s()]+$",
+                      "type": "string"
+                    },
+                    "repositoryUrl": {
+                      "description": "The chart's Helm repository URL or OCI address",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "pattern": "^[^\\s()]+$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          },
+          "type": {
+            "default": "image",
+            "description": "Artifact type requested. Defaults to image for compatibility.",
+            "enum": [
+              "image",
+              "chart",
+              "os_package",
+              "library"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestedValues"
+        ],
+        "type": "object"
+      },
+      "ArtifactRequestItemResponseDTO": {
+        "properties": {
+          "artifactType": {
+            "description": "Requested artifact type",
+            "enum": [
+              "image",
+              "chart",
+              "os_package",
+              "library"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "The creation timestamp",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "id": {
+            "description": "The artifact request item ID",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "isLive": {
+            "description": "Whether the artifact is live",
+            "type": "boolean"
+          },
+          "repository": {
+            "description": "The resolved repository or package repository name if found",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "requestId": {
+            "description": "The artifact request ID",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "requestedBy": {
+            "description": "The user who requested this",
+            "type": "string"
+          },
+          "requestedValue": {
+            "description": "The requested artifact value",
+            "type": "string"
+          },
+          "requestedVersion": {
+            "description": "Requested package version when provided",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "requestingUserId": {
+            "description": "The user ID who created the request",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "uploadedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The upload or publish timestamp if available"
+          }
+        },
+        "required": [
+          "requestId",
+          "id",
+          "artifactType",
+          "requestedValue",
+          "createdAt",
+          "requestingUserId",
+          "uploadedAt",
+          "isLive"
+        ],
+        "type": "object"
+      },
+      "ArtifactRequestProgressResponseDTO": {
+        "properties": {
+          "artifactType": {
+            "description": "Requested artifact type",
+            "enum": [
+              "image",
+              "chart",
+              "os_package",
+              "library"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "When the request was filed",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "items": {
+            "description": "Each value in the request, in the order Echo stored them",
+            "items": {
+              "properties": {
+                "artifact": {
+                  "description": "The repository or package Echo matched the value to, for example nginx or npm/axios. Absent until it is matched.",
+                  "type": "string"
+                },
+                "failureReason": {
+                  "description": "Why Echo isn't adding this value, worded for the request's artifact type, to show to the user, the same text as the summary's failureReason. For a library, the package or that version isn't in its ecosystem's public registry; for an OS package, it isn't in the upstream deb archive; for an image or chart, which a person rejected for a reason that isn't recorded, it says only that Echo isn't adding it. Only on a failed value that Echo couldn't match, not on one Echo rejected.",
+                  "type": "string"
+                },
+                "frontierRequested": {
+                  "description": "Whether this item asked Echo to track the library version with Frontier. Returned only to tenants with Frontier access.",
+                  "type": "boolean"
+                },
+                "id": {
+                  "description": "The artifact request item ID, the id PATCH and DELETE /v2/requests/:id take",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "requestedValue": {
+                  "description": "The requested value, as Echo stored it after normalization",
+                  "type": "string"
+                },
+                "requestedVersion": {
+                  "description": "The requested package version, once Echo has resolved it",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "completed: the artifact is in the Echo Store, the summary's in_store (GET /v2/requests/artifacts/summary). Otherwise: pending: received, Echo has not finished reviewing it. accepted: Echo accepted it and it is not in the Echo Store yet. failed: Echo is not adding it: rejected, or the summary's out_of_scope.",
+                  "enum": [
+                    "pending",
+                    "failed",
+                    "accepted",
+                    "completed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "requestedValue",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "requestId": {
+            "description": "The artifact request ID",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "status": {
+            "description": "The first of pending, failed, accepted and completed that any item has: pending while any item is pending, then failed if any item failed (items says which), then accepted while any item is not in the Echo Store yet, and completed when every item is.",
+            "enum": [
+              "pending",
+              "failed",
+              "accepted",
+              "completed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "artifactType",
+          "status",
+          "createdAt",
+          "items"
+        ],
+        "type": "object"
+      },
+      "ArtifactRequestResponseDTO": {
+        "properties": {
+          "artifactType": {
+            "description": "Requested artifact type",
+            "enum": [
+              "image",
+              "chart",
+              "os_package",
+              "library"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "The creation timestamp",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "id": {
+            "description": "The artifact request ID",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "requestedBy": {
+            "description": "The user who requested this",
+            "type": "string"
+          },
+          "requestingUserId": {
+            "description": "The user ID who created the request",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tenantId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tenant ID"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "artifactType",
+          "requestingUserId",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ArtifactRequestValidationErrorDTO": {
+        "properties": {
+          "error": {
+            "description": "Bad Request",
+            "type": "string"
+          },
+          "invalidItems": {
+            "description": "Every refused value. When any value is refused, nothing in the request is filed.",
+            "items": {
+              "properties": {
+                "example": {
+                  "description": "A valid value of the same kind",
+                  "type": "string"
+                },
+                "index": {
+                  "description": "Position of the value in the request's list, from 0",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "reason": {
+                  "description": "Why the value was refused",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "The value as it was sent, with any user name and password in an address masked",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "index",
+                "value",
+                "reason",
+                "example"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "message": {
+            "description": "Summary of the refusal",
+            "type": "string"
+          },
+          "statusCode": {
+            "const": 400,
+            "type": "number"
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "message",
+          "invalidItems"
+        ],
+        "type": "object"
+      },
+      "CreateTokenResponseSchemaDTO": {
+        "properties": {
+          "token": {
+            "description": "The generated token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "ImageSbomReferencesResponseDTOClass": {
+        "properties": {
+          "sbomDigest": {
+            "type": "string"
+          },
+          "sbomType": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sbomType",
+          "sbomDigest"
+        ],
+        "type": "object"
+      },
+      "PackageRepositoryResponseDTO": {
+        "properties": {
+          "categories": {
+            "description": "Package categories",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "description": "First observed timestamp",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "frontierTracked": {
+            "description": "Whether Echo hunts this package with frontier models. Always false for tenants without Frontier access; independent of findings, so it never indicates that a Frontier patch exists",
+            "type": "boolean"
+          },
+          "hasAnySafeVersion": {
+            "description": "Whether at least one version of the package is currently considered safe",
+            "type": "boolean"
+          },
+          "hasFrontierVersions": {
+            "description": "Whether a Frontier version is visible to the authenticated tenant",
+            "type": "boolean"
+          },
+          "hasMaliciousHistory": {
+            "description": "Whether any version (past or present) of the package was flagged malicious",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Synthetic package repository ID",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "isEchoBuilt": {
+            "description": "Whether Echo has built at least one version of the package",
+            "type": "boolean"
+          },
+          "isVetted": {
+            "description": "Whether the package is on the featured vetting allow-list",
+            "type": "boolean"
+          },
+          "lastBuiltAt": {
+            "description": "Last package build timestamp; absent when the package is available but has not been built",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "latestPatchedVersion": {
+            "description": "Latest non-pre-release version matched to a fixed version in an Echo CVE advisory: for libraries, an Echo build whose version matches the fix; for deb packages, the latest version whenever an advisory lists a fix. Null when none matches",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "latestVersion": {
+            "description": "Latest observed package version; absent when no version has been built or vetted",
+            "type": "string"
+          },
+          "logoKey": {
+            "description": "Logo key for display",
+            "type": "string"
+          },
+          "name": {
+            "description": "Package repository name",
+            "type": "string"
+          },
+          "source": {
+            "description": "Package source ecosystem",
+            "enum": [
+              "deb",
+              "npm",
+              "pypi",
+              "maven",
+              "golang",
+              "nuget"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "Last observed timestamp",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "categories",
+          "logoKey",
+          "createdAt",
+          "updatedAt",
+          "latestPatchedVersion",
+          "isVetted",
+          "isEchoBuilt",
+          "frontierTracked",
+          "hasAnySafeVersion",
+          "hasMaliciousHistory"
+        ],
+        "type": "object"
+      },
+      "PackageVersionsV2ResponseDTO": {
+        "properties": {
+          "data": {
+            "description": "Items on this page",
+            "items": {
+              "description": "Package version",
+              "properties": {
+                "architectures": {
+                  "description": "Architectures available for this package version",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "createdAt": {
+                  "description": "First observed timestamp",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "type": "string"
+                },
+                "cveState": {
+                  "description": "CVE state information",
+                  "properties": {
+                    "architecture": {
+                      "description": "CPU architecture of the image (amd64, arm64, or unknown)",
+                      "enum": [
+                        "amd64",
+                        "arm64",
+                        "unknown"
+                      ],
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "description": "Timestamp when this record was created",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                      "type": "string"
+                    },
+                    "cveCountEcho": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Total count of CVEs detected by Trivy"
+                    },
+                    "cveCountUpstream": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Total count of upstream image CVEs detected by Trivy"
+                    },
+                    "cveSeveritiesCountEcho": {
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Breakdown of CVE counts by severity level from Trivy, stored as JSON object"
+                    },
+                    "cveSeveritiesCountUpstream": {
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Breakdown of upstream image CVEs by severity level from Trivy, stored as JSON object"
+                    },
+                    "grypeCveCountEcho": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Count of CVEs detected by Grype scanner (Echo variant)"
+                    },
+                    "reduction": {
+                      "description": "Percentage reduction in CVE count compared to a previous sample (optional)",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "sampleTime": {
+                      "description": "Date when the vulnerability sample was taken",
+                      "type": "string"
+                    },
+                    "tag": {
+                      "description": "Image tag name for which the vulnerability sample was taken",
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "description": "Timestamp when this record was last updated",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "architecture",
+                    "createdAt",
+                    "updatedAt",
+                    "sampleTime"
+                  ],
+                  "type": "object"
+                },
+                "isEchoBuilt": {
+                  "description": "Whether this version is an Echo build of the package",
+                  "type": "boolean"
+                },
+                "isFrontier": {
+                  "description": "Whether this version is a Frontier build",
+                  "type": "boolean"
+                },
+                "isMalicious": {
+                  "description": "Whether this version was flagged malicious by featured-vetting",
+                  "type": "boolean"
+                },
+                "isPatched": {
+                  "description": "Whether an Echo CVE advisory lists a fix matching this version: for libraries, an Echo build whose version matches the fix; for deb packages, every version when an advisory lists a fix",
+                  "type": "boolean"
+                },
+                "isUnderReview": {
+                  "description": "Whether this version is within the vetting quarantine window (recently published, not yet flagged)",
+                  "type": "boolean"
+                },
+                "sha256s": {
+                  "description": "SHA-256 checksums of the published artifacts that make up this version (one per architecture / sub-package). Empty when no checksum has been recorded yet.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "source": {
+                  "description": "Package source ecosystem",
+                  "enum": [
+                    "deb",
+                    "npm",
+                    "pypi",
+                    "maven",
+                    "golang",
+                    "nuget"
+                  ],
+                  "type": "string"
+                },
+                "subPackages": {
+                  "description": "Sub-packages associated with this package version",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {
+                  "description": "Last observed timestamp",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "type": "string"
+                },
+                "version": {
+                  "description": "Package version",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "version",
+                "subPackages",
+                "architectures",
+                "sha256s",
+                "isFrontier",
+                "isEchoBuilt",
+                "isPatched",
+                "isMalicious",
+                "isUnderReview",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "latestPullableVersion": {
+            "description": "Newest version that can be installed (neither restricted nor under review) among all versions of the package, regardless of search, version and page; absent when none can be installed",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "Paging details",
+            "properties": {
+              "currentPage": {
+                "description": "This page's number",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "hasNextPage": {
+                "description": "Whether a later page exists",
+                "type": "boolean"
+              },
+              "hasPreviousPage": {
+                "description": "Whether an earlier page exists",
+                "type": "boolean"
+              },
+              "itemsPerPage": {
+                "description": "Page size used for this response",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "totalItems": {
+                "description": "Items matching the query across all pages",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "totalPages": {
+                "description": "Number of pages",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "totalItems",
+              "currentPage",
+              "itemsPerPage",
+              "totalPages",
+              "hasNextPage",
+              "hasPreviousPage"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Echo Global API",
+    "version": "0.1-alpha"
+  },
+  "openapi": "3.1.1",
+  "paths": {
+    "/api/v2/auth/token": {
+      "get": {
+        "description": "Exchanges a basic auth access key for a JWT token that can be used for authentication",
+        "operationId": "ApiAuthController_token_v2",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CreateTokenResponseSchemaDTO"
+                }
+              }
+            },
+            "description": "JWT token successfully created"
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "basic": []
+          }
+        ],
+        "summary": "Exchange access key for JWT token",
+        "tags": [
+          "Tenant management"
+        ]
+      }
+    },
+    "/api/v2/images/{digest}/sbom/{sbomDigest}/download": {
+      "get": {
+        "description": "Streams the SBOM associated with a container image and returns it as an attachment with a controlled filename.",
+        "operationId": "ImagesController_downloadImageSbom_v2",
+        "parameters": [
+          {
+            "description": "The digest identifier of the container image",
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "example": "sha256:abc123def456...",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The digest identifier of the sbom manifest",
+            "in": "path",
+            "name": "sbomDigest",
+            "required": true,
+            "schema": {
+              "example": "sha256:def789ghi012...",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional filename to use in the Content-Disposition attachment header.",
+            "in": "query",
+            "name": "filename",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\"}",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "example": "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\"}",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The SBOM document (JSON) as a file attachment. Content-Type is passed through from storage and is usually application/octet-stream.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "attachment; filename=\"<filename>\"",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Download image sbom",
+        "tags": [
+          "Images"
+        ],
+        "x-required-permissions": [
+          "repositories.read"
+        ],
+        "x-required-permissions-mode": "and"
+      }
+    },
+    "/api/v2/images/{digest}/sboms": {
+      "get": {
+        "description": "Retrieves the list of sboms associated with a container image.",
+        "operationId": "ImagesController_getImageSboms_v2",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ImageSbomReferencesResponseDTOClass"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "List of SBOM references retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get image sboms",
+        "tags": [
+          "Images"
+        ],
+        "x-required-permissions": [
+          "repositories.read"
+        ],
+        "x-required-permissions-mode": "and"
+      }
+    },
+    "/api/v2/packages/{source}/{name}": {
+      "get": {
+        "description": "Retrieves store repository metadata for a package.",
+        "operationId": "PackagesController_getPackageDetails_v2",
+        "parameters": [
+          {
+            "description": "Package source ecosystem",
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "enum": [
+                "deb",
+                "npm",
+                "pypi",
+                "maven",
+                "golang",
+                "nuget"
+              ],
+              "example": "deb",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Package name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "example": "openssl",
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageRepositoryResponseDTO"
+                }
+              }
+            },
+            "description": "Package details retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get package details",
+        "tags": [
+          "Libraries and OS packages"
+        ],
+        "x-required-permissions": [
+          "repositories.read"
+        ],
+        "x-required-permissions-mode": "and"
+      }
+    },
+    "/api/v2/packages/{source}/{name}/versions": {
+      "get": {
+        "description": "Retrieves a page of package versions. Filter by substring with `search` or by exact string with `version`, and sort by `version`, `updatedAt` or `status`. `pagination.totalItems` counts the matching versions; `latestPullableVersion` is the newest installable version of the whole package.",
+        "operationId": "PackagesV2Controller_getPackageVersions_v2",
+        "parameters": [
+          {
+            "description": "Package source ecosystem",
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "enum": [
+                "deb",
+                "npm",
+                "pypi",
+                "maven",
+                "golang",
+                "nuget"
+              ],
+              "example": "npm",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Package name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "example": "playwright",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, starting at 1",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page, up to 1000",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Sort by version (ecosystem version ordering), updatedAt (last observed timestamp) or status (patched, safe, under review, restricted)",
+            "in": "query",
+            "name": "sortBy",
+            "required": false,
+            "schema": {
+              "default": "version",
+              "enum": [
+                "version",
+                "updatedAt",
+                "status"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort direction: asc or desc",
+            "in": "query",
+            "name": "sortOrder",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by exact package version string (case-sensitive; unlike search, does not match substrings)",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "When true, only include package versions generated from Echo-built package rows",
+            "in": "query",
+            "name": "onlyEchoVersions",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Case-insensitive text to match, 1 to 100 characters",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageVersionsV2ResponseDTO"
+                }
+              }
+            },
+            "description": "Package versions retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get package versions",
+        "tags": [
+          "Packages V2"
+        ],
+        "x-required-permissions": [
+          "repositories.read"
+        ],
+        "x-required-permissions-mode": "and"
+      }
+    },
+    "/api/v2/requests": {
+      "get": {
+        "description": "Retrieves all artifact requests for the tenant with target information and live status",
+        "operationId": "RequestsV2Controller_getArtifactRequests_v2",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ArtifactRequestItemResponseDTO"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "List of artifact requests retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get all artifact requests for a tenant",
+        "tags": [
+          "Tenant management"
+        ],
+        "x-required-permissions": [
+          "image_requests.read"
+        ],
+        "x-required-permissions-mode": "and"
+      },
+      "post": {
+        "description": "Creates a new artifact request with the given values. The artifact type defaults to image for backward compatibility. For library and OS package requests, send requested values as source/name=version. Any value can instead be sent as its parts as JSON, matching the request type ({ source, name, version } for library and OS package requests, { name, tag? } for images, { name, repositoryUrl? } for charts); parts are stored as the same string, and parts that don't fit the type return 400. Echo checks the format of every value before filing: a library value needs one exact version (no ranges, tags or latest), and an OS package value is deb/name with an optional exact version; library and OS package values are stored normalized, for example with the v prefix Go versions need. Image and chart values are stored as sent, trimmed. Any value is refused when it is empty, longer than 200 characters, or has control or invisible characters or a user name and password in an address. If any value fails, nothing is filed and the 400 response lists each failing value in invalidItems. Library requests can set frontierRequested to have Echo track the requested versions with Frontier; that requires Frontier access and returns 403 otherwise. A library request for exactly one version, as source/name=version, can also attach the requester's own findings in that version (up to the configured per-request limit). Findings require Frontier access (403 without it) and go through Echo Frontier's finding pipeline without turning on frontierRequested. Findings on any other request, or exceeding the per-request limit, return 400.",
+        "operationId": "RequestsV2Controller_createArtifactRequest_v2",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "frontierLibrary": {
+                  "summary": "Library request with Frontier tracking",
+                  "value": {
+                    "frontierRequested": true,
+                    "requestedValues": [
+                      "npm/lodash=4.17.21",
+                      "pypi/django=5.0.6"
+                    ],
+                    "type": "library"
+                  }
+                },
+                "frontierLibraryWithFindings": {
+                  "summary": "Library request with customer security findings",
+                  "value": {
+                    "findings": [
+                      {
+                        "code_snippet": "const locationURL = new URL(location, request.url);\nrequestOptions.url = locationURL;",
+                        "cvss_score": 5.3,
+                        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+                        "cwe": "CWE-918",
+                        "description": "fetch() follows a Location header to any host, including link-local and private addresses, without re-checking it against the caller's allow list.",
+                        "exploit_scenario": "1. The application fetches a user-supplied URL. 2. The attacker's server answers 302 to http://169.254.169.254/. 3. fetch() follows it and returns the metadata response.",
+                        "file": "src/index.js",
+                        "impact": "An attacker who controls a redirect can make the server request internal services such as the cloud metadata endpoint.",
+                        "line_end": 171,
+                        "line_start": 152,
+                        "preconditions": [
+                          "The application passes user input to fetch()",
+                          "Redirects are left at their default of follow"
+                        ],
+                        "severity": "high",
+                        "sink_ref": "src/index.js:171",
+                        "source_ref": "src/index.js:152",
+                        "title": "SSRF via unvalidated redirect target in fetch()",
+                        "vuln_class": "ssrf",
+                        "vuln_class_label": "Redirect to an internal address"
+                      }
+                    ],
+                    "requestedValues": [
+                      "npm/example-fetch=2.1.0"
+                    ],
+                    "type": "library"
+                  }
+                },
+                "image": {
+                  "summary": "Image request",
+                  "value": {
+                    "requestedValues": [
+                      "nginx:1.27",
+                      "redis:7.2"
+                    ],
+                    "type": "image"
+                  }
+                },
+                "libraryParts": {
+                  "summary": "Library request with values as parts",
+                  "value": {
+                    "requestedValues": [
+                      "npm/axios=1.6.7",
+                      {
+                        "name": "django",
+                        "source": "pypi",
+                        "version": "5.0.6"
+                      }
+                    ],
+                    "type": "library"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArtifactRequestBodyDTO"
+              }
+            }
+          },
+          "description": "Artifact request details. Library and OS package values should use source/name=version, or the same value as parts.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactRequestResponseDTO"
+                }
+              }
+            },
+            "description": "Artifact request created successfully"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactRequestValidationErrorDTO"
+                }
+              }
+            },
+            "description": "The request was refused and nothing was filed. When values fail the format check, invalidItems lists each one with its index in requestedValues, the reason and a valid example."
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Create a new artifact request",
+        "tags": [
+          "Tenant management"
+        ],
+        "x-required-permissions": [
+          "image_requests.write",
+          "image_requests.manage"
+        ],
+        "x-required-permissions-mode": "or"
+      }
+    },
+    "/api/v2/requests/status/{requestId}": {
+      "get": {
+        "description": "Returns one artifact request by the id POST /v2/requests returned, with each value's status: pending (received, not reviewed yet), accepted (Echo accepted it, not in the Echo Store yet), completed (in the Echo Store, as the artifact requests summary shows it) or failed (Echo is not adding it). The request's overall status uses the same words: the first of pending, failed, accepted and completed that any value has. The request ID is not the item ID that PATCH and DELETE /v2/requests/:id take; each item's own id is in items. Returns 404 for a request of another tenant, an unknown ID, or a request whose items were all deleted. frontierRequested is returned only to tenants with Frontier access.",
+        "operationId": "RequestsV2Controller_getArtifactRequestProgress_v2",
+        "parameters": [
+          {
+            "description": "The artifact request ID returned when the request was filed (the id from POST /v2/requests), not a request item ID",
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactRequestProgressResponseDTO"
+                }
+              }
+            },
+            "description": "The request and the status of each of its values"
+          },
+          "401": {
+            "description": "Unauthenticated: no credentials were sent (no session cookie or bearer token), or the session, JWT or access key is invalid or expired"
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but lack the role, permission or tenant access this operation needs"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get the progress of one artifact request",
+        "tags": [
+          "Tenant management"
+        ],
+        "x-required-permissions": [
+          "image_requests.read"
+        ],
+        "x-required-permissions-mode": "and"
+      }
+    }
+  }
+}
