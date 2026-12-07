@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries are managed with [changie](https://changie.dev): add one with `changie new`.
 
 
+## [v0.1.1] - 2026-12-07
+### Changed
+- Build and release tooling moved to Node 26 and to current major versions of the GitHub Actions that still ran on the deprecated Node 20 runtime (GoReleaser, pnpm, golangci-lint, checkout, setup-go); the Docker image now builds the web page on node:26 and installs pnpm directly, since Node 25+ no longer bundles corepack
+### Fixed
+- The release steps in CONTRIBUTING.md now create an annotated tag, so git push --follow-tags pushes it (it skips lightweight tags)
+
 ## [v0.1.0] - 2026-12-07
 ### Added
 - Initial release: check the dependencies in requirements.txt, package.json, lockfiles, go.mod, pom.xml, NuGet files and CycloneDX SBOMs against Echo, per version (the pinned version, or the latest from the public registry when unpinned), and request the versions Echo does not have. Web page with built-in guides, command line (plan, submit, list, status, serve, docs) and a Go library

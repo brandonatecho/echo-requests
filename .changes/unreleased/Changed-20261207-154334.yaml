@@ -1,3 +1,0 @@
-kind: Changed
-body: Build and release tooling moved to Node 26 and to current major versions of the GitHub Actions that still ran on the deprecated Node 20 runtime (GoReleaser, pnpm, golangci-lint, checkout, setup-go); the Docker image now builds the web page on node:26 and installs pnpm directly, since Node 25+ no longer bundles corepack
-time: 2026-12-07T15:43:34.432762-07:00
