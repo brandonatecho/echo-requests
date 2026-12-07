@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries are managed with [changie](https://changie.dev): add one with `changie new`.
 
 
+## [v0.2.0] - 2026-12-07
+### Added
+- The page and the command line say who a request is filed for, and values that were already requested are listed with where they stand, including Echo's reason when it is not adding them, instead of just being left out
+### Fixed
+- Maven versions the registry publishes with a .RELEASE suffix (Spring before 5.3) are checked and requested under that spelling, and a request filed as 5.2.9.RELEASE counts as filed for 5.2.9; Go versions are always requested with the v prefix
+
 ## [v0.1.1] - 2026-12-07
 ### Changed
 - Build and release tooling moved to Node 26 and to current major versions of the GitHub Actions that still ran on the deprecated Node 20 runtime (GoReleaser, pnpm, golangci-lint, checkout, setup-go); the Docker image now builds the web page on node:26 and installs pnpm directly, since Node 25+ no longer bundles corepack
