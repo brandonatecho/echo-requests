@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries are managed with [changie](https://changie.dev): add one with `changie new`.
 
 
+## [v0.3.0] - 2026-12-07
+### Added
+- The web page now tells you when a newer release is available: a prompt on startup with the release notes, where you can update, be reminded later, or skip that version, and an "Update available" button in the header and a "Check for updates" link in the footer to find it again. Updating downloads the release for your platform, checks its SHA-256 against the release's checksums.txt, makes sure the new program starts, replaces the program file and offers a restart; where that is not possible (a container, a read-only folder, Homebrew, another machine) the panel says why and links to the release. The check is one anonymous request to GitHub; --no-update-check or ECHO_REQUESTS_NO_UPDATE_CHECK turns it off. New update package for programs that ship as GitHub release archives
+### Fixed
+- GitHub releases now carry their release notes. The GoReleaser config disabled its changelog step, which also made it ignore the notes file generated from the changelog, so releases were published with an empty description
+
 ## [v0.2.0] - 2026-12-07
 ### Added
 - Versions Echo is missing are now confirmed on the ecosystem's public registry before they can be requested. A private or internal package, or a version that was never published, is reported as "Not on public registry" and is not requested, because Echo only builds public packages. --no-registry-check skips the confirmation

@@ -1,3 +1,0 @@
-kind: Fixed
-body: GitHub releases now carry their release notes. The GoReleaser config disabled its changelog step, which also made it ignore the notes file generated from the changelog, so releases were published with an empty description
-time: 2026-12-07T16:13:02.281097-07:00
