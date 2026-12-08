@@ -41,7 +41,7 @@ export interface CheckResponse {
   filingAs?: string
 }
 
-export async function call<T>(path: string, init: RequestInit): Promise<T> {
+async function call<T>(path: string, init: RequestInit): Promise<T> {
   const r = await fetch(path, init)
   let body: unknown = null
   try {

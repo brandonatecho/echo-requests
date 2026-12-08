@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { call } from "@/lib/api"
 
 /** What the program reports about updates (GET /api/update). */
 export interface UpdateStatus {
@@ -57,6 +56,18 @@ export const dismissVersion = (v: string) => {
   } catch {
     /* private mode: it just prompts again on reload */
   }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, init)
+  let body: unknown = null
+  try {
+    body = await r.json()
+  } catch {
+    /* not JSON */
+  }
+  if (!r.ok) throw new Error((body as { error?: string } | null)?.error ?? `HTTP ${r.status}`)
+  return body as T
 }
 
 const get = (refresh: boolean) => call<UpdateStatus>(`/api/update${refresh ? "?refresh=1" : ""}`, {})
