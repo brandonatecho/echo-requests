@@ -10,6 +10,7 @@ The program is built from packages you can import into your own tools. They live
 | `resolve` | The latest version of a package from its ecosystem's public registry. |
 | `check` | The answer for each dependency, and the request for the missing ones. |
 | `cover` | Package-level coverage of an SBOM, and the request logic built on it. |
+| `update` | Lets a program that ships as GitHub release archives update itself: find the latest release, remember a skipped version, install it in place. |
 | `web` | The web page's server and API. |
 
 ## Check some files and plan a request

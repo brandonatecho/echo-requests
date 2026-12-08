@@ -24,6 +24,7 @@ import (
 	"github.com/brandonatecho/echo-requests/echoreq"
 	"github.com/brandonatecho/echo-requests/internal/guides"
 	"github.com/brandonatecho/echo-requests/manifest"
+	"github.com/brandonatecho/echo-requests/update"
 )
 
 // dist is the built UI (ui/, built with `make ui`). Only dist/.gitkeep is tracked, so the embed
@@ -60,6 +61,10 @@ type Server struct {
 	UI fs.FS
 	// Docs is the filesystem the Docs tab reads (README.md and docs/*.md); the binary's embedded guides when nil.
 	Docs fs.FS
+	// Update, when set, adds the update API (see the update package): the page prompts for a newer
+	// release and can install it. Restart is what "restart now" does after an install.
+	Update  *update.Updater
+	Restart func()
 
 	mux *http.ServeMux
 }
@@ -72,6 +77,9 @@ func New(s *Server) http.Handler {
 	s.mux.HandleFunc("POST /api/request", s.request)
 	s.mux.HandleFunc("GET /api/docs", s.docsList)
 	s.mux.HandleFunc("GET /api/docs/{slug}", s.docsGet)
+	if s.Update != nil {
+		update.Register(s.mux, s.Update, s.Restart)
+	}
 	if s.Docs == nil {
 		s.Docs = echorequests.Docs
 	}

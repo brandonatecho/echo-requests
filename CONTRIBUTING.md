@@ -39,6 +39,15 @@ web page's **Docs** tab and printed by `echo-requests docs`, and GitHub renders 
 - Raw HTML is ignored in the app (the README's logo block only shows on GitHub), so keep content in plain Markdown.
 - After editing, `make ui build` and open the Docs tab to check the result.
 
+## Testing the updater
+
+`update/` is tested against a fake GitHub (real release JSON, a real archive and checksum file). To try it by hand, serve
+a fake release (a `/repos/brandonatecho/echo-requests/releases/latest` JSON whose assets point at a `tar.gz` of a newer
+build plus `checksums.txt`), build an older copy with
+`-ldflags "-X github.com/brandonatecho/echo-requests/internal/version.Version=0.1.0"`, and run it with
+`ECHO_REQUESTS_UPDATE_API=http://127.0.0.1:PORT` and `HOME` set to a scratch folder (the skip state lives in the user
+config folder). The override exists for this and is not documented for users.
+
 ## Adding a file format
 
 Add a parser to `manifest/formats.go`, route it by file name in `pick` (`manifest/manifest.go`), list it in `Supported`,

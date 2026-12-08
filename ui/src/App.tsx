@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Results } from "@/components/results"
@@ -7,7 +7,10 @@ import { UploadCard } from "@/components/upload-card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { UpdateButton } from "@/components/update-button"
+import { UpdateSheet } from "@/components/update-sheet"
 import { checkDependencies, type CheckResponse } from "@/lib/api"
+import { dismissedVersion, dismissVersion, phaseOf, shouldPrompt, useUpdate } from "@/lib/update"
 // The Markdown renderer is only needed for the Docs tab, so it loads on demand.
 const Docs = lazy(() => import("@/components/docs").then((m) => ({ default: m.Docs })))
 
@@ -24,6 +27,28 @@ export default function App() {
   const openDoc = (slug: string, anchor?: string) => {
     setDoc({ slug, anchor })
     setTab("docs")
+  }
+
+  // Updates: prompt once on startup, remember a skipped version, and keep it findable in the header.
+  const upd = useUpdate()
+  const [updateOpen, setUpdateOpen] = useState(false)
+  const prompted = useRef(false)
+  useEffect(() => {
+    if (!prompted.current && shouldPrompt(upd.status, dismissedVersion())) {
+      prompted.current = true
+      setUpdateOpen(true)
+    }
+  }, [upd.status])
+  const closeUpdate = () => {
+    if (upd.status?.latest) dismissVersion(upd.status.latest) // "remind me later": not again in this tab
+    setUpdateOpen(false)
+  }
+  const checkForUpdates = async () => {
+    const s = await upd.check()
+    if (!s) return toast.error("Could not check for updates")
+    if (s.error) return toast.error(s.error)
+    if (phaseOf(s) === "uptodate") return toast.success(`You're up to date (${s.current})`)
+    setUpdateOpen(true)
   }
 
   const check = async (files: File[], list: string) => {
@@ -56,7 +81,10 @@ export default function App() {
               <p className="text-sm text-muted-foreground">Check your dependencies against Echo, and request the ones it doesn’t have.</p>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <UpdateButton status={upd.status} onClick={() => setUpdateOpen(true)} />
+            <ThemeToggle />
+          </div>
         </header>
 
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
@@ -84,13 +112,43 @@ export default function App() {
         </Tabs>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
-          <span>Built by <a className="underline-offset-4 hover:underline" href="https://echohq.com" target="_blank" rel="noreferrer">Echo</a></span>
+          <span className="flex flex-wrap items-center gap-x-3">
+            <span>Built by <a className="underline-offset-4 hover:underline" href="https://echohq.com" target="_blank" rel="noreferrer">Echo</a></span>
+            {upd.status && (
+              <span className="flex items-center gap-2">
+                <span>Echo Requests {upd.status.current}</span>
+                {upd.status.disabled ? (
+                  <span title={upd.status.disabledReason}>· updates off</span>
+                ) : (
+                  <button type="button" className="underline underline-offset-4 hover:text-foreground disabled:opacity-50" disabled={upd.busy === "checking"} onClick={() => void checkForUpdates()}>
+                    {upd.busy === "checking" ? "Checking…" : "Check for updates"}
+                  </button>
+                )}
+              </span>
+            )}
+          </span>
           <span className="flex gap-4">
             <a className="underline-offset-4 hover:underline" href="https://docs.echohq.com" target="_blank" rel="noreferrer">Echo docs</a>
             <a className="underline-offset-4 hover:underline" href="https://app.echohq.com" target="_blank" rel="noreferrer">Echo platform</a>
           </span>
         </footer>
       </div>
+      <UpdateSheet
+        name="Echo Requests"
+        open={updateOpen}
+        status={upd.status}
+        busy={upd.busy}
+        error={upd.error}
+        onClose={closeUpdate}
+        onInstall={() => void upd.install()}
+        onRestart={() => void upd.restart()}
+        onSkip={(v) => {
+          void upd.skip(v).then(() => {
+            setUpdateOpen(false)
+            toast.info(`Skipped ${v}. It stays under "Update available" if you change your mind.`)
+          })
+        }}
+      />
       <Toaster />
     </TooltipProvider>
   )

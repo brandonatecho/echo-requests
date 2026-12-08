@@ -62,6 +62,9 @@ docker run --rm -p 127.0.0.1:8090:8090 -e ECHO_KEY_NAME -e ECHO_KEY echo-request
 Publish the port on `127.0.0.1` as shown. The page files requests with the key it was started with, so do not expose it
 to a network without putting authentication in front of it (see [Configuration and security](05-configuration-and-security.md#the-web-page)).
 
+Once it is installed, the web page tells you when a newer version is out and can install it for you; see
+[Updating](08-updating.md).
+
 ## 2. An Echo access key
 
 Create an **Images & Platform** key in the Echo platform under *Settings → Keys* (the secret is shown once), and read how

@@ -53,6 +53,7 @@ These guides are built into the app: open the **Docs** tab on the web page, or r
 | [Configuration and security](docs/05-configuration-and-security.md) | The access key, its permissions, environment variables, and the security model |
 | [Troubleshooting](docs/06-troubleshooting.md) | Symptoms and fixes |
 | [Use it as a Go library](docs/07-go-library.md) | The packages you can import |
+| [Updating](docs/08-updating.md) | The update prompt, skipping a version, and what installing does |
 
 ## Development
 

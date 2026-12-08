@@ -10,6 +10,7 @@ Echo Requests talks to the Echo platform with an **Images & Platform** access ke
 | `ECHO_KEY_NAME` | The key's name. |
 | `ECHO_KEY` | The key's secret. |
 | `ECHO_API` | The API address. Default `https://api.echohq.com`; you should not need to change it. |
+| `ECHO_REQUESTS_NO_UPDATE_CHECK` | Set to any value to stop the page looking for a newer release (same as `--no-update-check`). |
 
 The key's role needs these permissions:
 
@@ -43,6 +44,8 @@ In Docker or CI pass it as a runtime secret or environment variable, never as a 
 - **Never sends the key to the browser.** The browser only talks to the program's own API.
 - **Stores nothing.** Uploaded files are read in memory for the one request and discarded. There is no database.
 - **Only requests what you click.** Checking never files anything; the Request button sends exactly the list shown.
+- **Installs updates only for the machine it runs on.** The update API's install and restart calls are refused when they
+  come from another host or through a proxy.
 - **Refuses cross-site requests.** Requests must be same-origin, and on loopback the `Host` header must name loopback,
   which stops a web page you visit from reaching the program through DNS rebinding. Behind a TLS-terminating proxy it
   honors `X-Forwarded-Proto` for the link-preview URLs.
@@ -53,6 +56,7 @@ In Docker or CI pass it as a runtime secret or environment variable, never as a 
 | To | What |
 |---|---|
 | Echo (`api.echohq.com`) | The key (to get a short-lived token), package names and versions, and, when you request, the `source/name=version` values. |
+| GitHub (`api.github.com`, and `github.com` downloads when you choose to update) | A request for the latest release when the program starts and every few hours, with a user agent like `echo-requests/0.2.0`; nothing else. `--no-update-check` turns it off. See [Updating](08-updating.md). |
 | The public registries (npm, PyPI, Maven Central, NuGet, the Go proxy) | The package names of **unpinned** dependencies, to find their latest version; and the names **and versions** of dependencies Echo is missing, to confirm they are published (Echo only builds public packages). A private package's name is sent there too if Echo is missing it. `--no-registry-check` turns the second kind off. |
 
 Nothing else leaves the machine, and nothing is sent to the project's authors.

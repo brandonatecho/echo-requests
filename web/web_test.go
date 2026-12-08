@@ -15,6 +15,7 @@ import (
 	"testing/fstest"
 
 	"github.com/brandonatecho/echo-requests/echoreq"
+	"github.com/brandonatecho/echo-requests/update"
 )
 
 type fakeEcho struct {
@@ -268,5 +269,27 @@ func TestFilingAsForAnOrganizationKey(t *testing.T) {
 	out = CheckResponse{}
 	if json.Unmarshal(r.Body, &out) != nil || out.FilingAs != "" {
 		t.Errorf("filingAs only appears when there is something to file: %q", out.FilingAs)
+	}
+}
+
+func TestUpdateAPIExistsOnlyWhenConfigured(t *testing.T) {
+	without := httptest.NewServer(New(&Server{Echo: &fakeEcho{}, UI: testUI}))
+	defer without.Close()
+	if r := send(t, http.MethodGet, without.URL+"/api/update", "", nil, nil); r.Code != http.StatusNotFound {
+		t.Errorf("no updater, no update API: %d", r.Code)
+	}
+	// a development build is never offered an update, but the API answers and says why
+	upd := update.New(update.Config{Repo: "acme/tool", Binary: "tool", Current: "dev"})
+	with := httptest.NewServer(New(&Server{Echo: &fakeEcho{}, UI: testUI, Update: upd}))
+	defer with.Close()
+	r := send(t, http.MethodGet, with.URL+"/api/update", "", nil, nil)
+	var st update.Status
+	if r.Code != 200 || json.Unmarshal(r.Body, &st) != nil || !st.Disabled || st.Prompt || st.Current != "dev" {
+		t.Fatalf("%d %s", r.Code, r.Body)
+	}
+	// the cross-site guard covers the update POSTs like every other POST
+	r = send(t, http.MethodPost, with.URL+"/api/update/skip", "application/json", strings.NewReader(`{"version":"1.0.0"}`), map[string]string{"Origin": "https://evil.example"})
+	if r.Code != http.StatusForbidden {
+		t.Errorf("a cross-site skip must be refused, got %d", r.Code)
 	}
 }

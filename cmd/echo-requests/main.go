@@ -12,8 +12,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	echorequests "github.com/brandonatecho/echo-requests"
@@ -23,6 +25,7 @@ import (
 	"github.com/brandonatecho/echo-requests/internal/version"
 	"github.com/brandonatecho/echo-requests/manifest"
 	"github.com/brandonatecho/echo-requests/resolve"
+	"github.com/brandonatecho/echo-requests/update"
 	"github.com/brandonatecho/echo-requests/web"
 )
 
@@ -31,7 +34,7 @@ const usage = `echo-requests — check a project's dependencies against Echo, an
 Usage:
   echo-requests plan   [--json] [--fail-on-missing] [--no-registry-check] FILE... [--values LIST]...   check; files nothing
   echo-requests submit [--json] [--fail-on-missing] [--no-registry-check] FILE... [--values LIST]...   check, then request what is missing
-  echo-requests serve  [--addr 127.0.0.1:8090] [--no-registry-check]                                   web page: upload files, see the answer, request
+  echo-requests serve  [--addr 127.0.0.1:8090] [--no-registry-check] [--no-update-check]                                   web page: upload files, see the answer, request
   echo-requests list   [--json]                                                  library values already requested
   echo-requests status [--json] REQUEST_ID                                       progress of a request submit filed
   echo-requests docs [GUIDE]                                                     list the built-in guides, or print one
@@ -53,6 +56,7 @@ Environment:
                             repositories.read to check, image_requests.read and image_requests.write
                             to request
   ECHO_API                  API base URL (default https://api.echohq.com)
+  ECHO_REQUESTS_NO_UPDATE_CHECK   set to anything to stop the page looking for a newer release (same as --no-update-check)
 `
 
 type multi []string
@@ -324,6 +328,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	addr := fs.String("addr", "127.0.0.1:8090", "address to listen on")
 	noRegistryCheck := fs.Bool("no-registry-check", false, "do not confirm on the public registries that missing versions exist")
+	noUpdateCheck := fs.Bool("no-update-check", false, "do not look for a newer release on GitHub (also: ECHO_REQUESTS_NO_UPDATE_CHECK=1)")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
@@ -342,9 +347,26 @@ func cmdServe(ctx context.Context, args []string) error {
 	} else {
 		fmt.Fprintln(os.Stderr, "warning: listening beyond this machine. Anyone who can reach it can check packages and file requests with this access key; put authentication in front of it.")
 	}
+	// The page can prompt for a newer release and install it. "Restart" asks this function to shut the
+	// server down cleanly and start the new binary in its place.
+	restart := make(chan struct{}, 1)
+	srv.Update = newUpdater(*noUpdateCheck)
+	srv.Restart = func() {
+		select {
+		case restart <- struct{}{}:
+		default:
+		}
+	}
+	srv.Update.Start(ctx)
+
 	hs := &http.Server{Addr: *addr, Handler: web.New(srv), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, WriteTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute}
+	var restarting atomic.Bool
 	go func() {
-		<-ctx.Done()
+		select {
+		case <-ctx.Done():
+		case <-restart:
+			restarting.Store(true)
+		}
 		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		_ = hs.Shutdown(sctx)
@@ -353,7 +375,26 @@ func cmdServe(ctx context.Context, args []string) error {
 	if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	if restarting.Load() {
+		fmt.Fprintln(os.Stderr, "restarting into the updated version")
+		if err := srv.Update.Restart(); err != nil {
+			return fmt.Errorf("the update is installed, but the program could not restart itself (%w); start it again", err)
+		}
+	}
 	return nil
+}
+
+// newUpdater is the self-updater for this program: releases of brandonatecho/echo-requests on GitHub.
+func newUpdater(disable bool) *update.Updater {
+	cfg := update.Config{Repo: "brandonatecho/echo-requests", Binary: "echo-requests", Current: version.Version,
+		APIBase: os.Getenv("ECHO_REQUESTS_UPDATE_API")} // the override is for testing the updater against a fake GitHub
+	if dir, err := os.UserConfigDir(); err == nil {
+		cfg.StatePath = filepath.Join(dir, "echo-requests", "update.json")
+	}
+	if disable || os.Getenv("ECHO_REQUESTS_NO_UPDATE_CHECK") != "" {
+		cfg.Disabled, cfg.DisabledReason = true, "update checks are turned off"
+	}
+	return update.New(cfg)
 }
 
 func cmdList(ctx context.Context, args []string) error {
